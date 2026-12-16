@@ -1,0 +1,6 @@
+__pycache__
+.agents
+.aws
+.venv
+.codex
+models/

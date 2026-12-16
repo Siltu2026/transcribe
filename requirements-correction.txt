@@ -1,0 +1,5 @@
+-r requirements-two-model.txt
+transformers
+torch
+sentencepiece
+sacremoses

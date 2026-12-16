@@ -1,0 +1,25 @@
+{
+  "model_a": "OmiKhan/bangla-asr-whisper-medium-ct2",
+  "model_b": "parismitaglobalsolutions/indicconformer-sherpa-onnx",
+  "model_a_status": "complete",
+  "model_b_status": "complete",
+  "model_b_error": null,
+  "speaker_status": "complete",
+  "speaker_error": null,
+  "correction_status": "complete",
+  "correction_model": "mt5",
+  "correction_changed_spans": 1,
+  "merge_status": "two_model",
+  "agreement_spans": 41,
+  "low_confidence_spans": 46,
+  "total_spans": 87,
+  "confidence_note": "Confidence labels are relative rules, not calibrated probabilities. Model scores are never compared across architectures.",
+  "outputs": {
+    "model_a": "test_audio_model_a.txt",
+    "model_b": "test_audio_model_b.txt",
+    "comparison": "test_audio_comparison.json",
+    "correction": "test_audio_context_correction.json",
+    "final": "test_audio_final.txt",
+    "quality": "test_audio_quality.json"
+  }
+}

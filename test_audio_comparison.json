@@ -1,0 +1,778 @@
+[
+  {
+    "start": 0.0,
+    "end": 10.0,
+    "model_a": "হ্যালো হ্যাঁ হ্যুর আপনার সৌরভ রক্ষী ডাক্তারের কথা বলছি হুম হ্য় আচ্ছা আমি ফোন করছিলাম কারমিক ইনস্টিটিউট থেকে একটা এনকোয়াইডি করা হয়েছিল অ্যাডভান্স জেনালিটিভ",
+    "model_b": "আ হ্যালো গুড আফ্টারনুন সৌরভ রক্শিদের কথা বলছি হ আচ্ছা আমি ফোন করছিলাম কার্মিক ইনসটিটিউট থেকে একটি ইনকোয়ারি করা হয়েছিল অ্যাডভান্স ডিটেন",
+    "model_a_avg_logprob": -0.21257321054774123,
+    "model_b_score": null,
+    "spans": [
+      {
+        "kind": "insert",
+        "model_a": "",
+        "model_b": "আ",
+        "chosen": "B",
+        "confidence": "low",
+        "reason": "Model A omitted this span"
+      },
+      {
+        "kind": "equal",
+        "model_a": "হ্যালো",
+        "model_b": "হ্যালো",
+        "chosen": "both",
+        "confidence": "high",
+        "reason": "normalized words agree"
+      },
+      {
+        "kind": "replace",
+        "model_a": "হ্যাঁ হ্যুর আপনার",
+        "model_b": "গুড আফ্টারনুন",
+        "chosen": "A",
+        "confidence": "low",
+        "reason": "Ambiguous; retained Model A with matching words on both sides"
+      },
+      {
+        "kind": "equal",
+        "model_a": "সৌরভ",
+        "model_b": "সৌরভ",
+        "chosen": "both",
+        "confidence": "high",
+        "reason": "normalized words agree"
+      },
+      {
+        "kind": "replace",
+        "model_a": "রক্ষী ডাক্তারের",
+        "model_b": "রক্শিদের",
+        "chosen": "B",
+        "confidence": "low",
+        "reason": "Ambiguous; retained Model A with matching words on both sides; context model selected existing candidate"
+      },
+      {
+        "kind": "equal",
+        "model_a": "কথা বলছি",
+        "model_b": "কথা বলছি",
+        "chosen": "both",
+        "confidence": "high",
+        "reason": "normalized words agree"
+      },
+      {
+        "kind": "replace",
+        "model_a": "হুম হ্য়",
+        "model_b": "হ",
+        "chosen": "A",
+        "confidence": "low",
+        "reason": "Ambiguous; retained Model A with matching words on both sides"
+      },
+      {
+        "kind": "equal",
+        "model_a": "আচ্ছা আমি ফোন করছিলাম",
+        "model_b": "আচ্ছা আমি ফোন করছিলাম",
+        "chosen": "both",
+        "confidence": "high",
+        "reason": "normalized words agree"
+      },
+      {
+        "kind": "replace",
+        "model_a": "কারমিক ইনস্টিটিউট",
+        "model_b": "কার্মিক ইনসটিটিউট",
+        "chosen": "A",
+        "confidence": "low",
+        "reason": "Ambiguous; retained Model A with matching words on both sides"
+      },
+      {
+        "kind": "equal",
+        "model_a": "থেকে",
+        "model_b": "থেকে",
+        "chosen": "both",
+        "confidence": "high",
+        "reason": "normalized words agree"
+      },
+      {
+        "kind": "replace",
+        "model_a": "একটা এনকোয়াইডি",
+        "model_b": "একটি ইনকোয়ারি",
+        "chosen": "A",
+        "confidence": "low",
+        "reason": "Ambiguous; retained Model A with matching words on both sides"
+      },
+      {
+        "kind": "equal",
+        "model_a": "করা হয়েছিল অ্যাডভান্স",
+        "model_b": "করা হয়েছিল অ্যাডভান্স",
+        "chosen": "both",
+        "confidence": "high",
+        "reason": "normalized words agree"
+      },
+      {
+        "kind": "replace",
+        "model_a": "জেনালিটিভ",
+        "model_b": "ডিটেন",
+        "chosen": "A",
+        "confidence": "low",
+        "reason": "Ambiguous; retained Model A with limited matching context"
+      }
+    ]
+  },
+  {
+    "start": 10.0,
+    "end": 20.0,
+    "model_a": "ডেটানালিটিউজ দি জেন এ আই কোর্সের ব্যাপারে হুম হুম তো সেই জন্য আমি কল করেছিলম আমি ফোন করছি কারমিক ইন্সপ্রেস থেকে আমার নাম স্বর্ণেন্দু ফটক আচ্ছা আচ্ছআম আমি",
+    "model_b": "জ কোর্স এর ব্যাপারে হম হম হ্যা তো সেই জন্য আমি কাল করেছিলাম আমি ফোন করছি কার্মিক স্পোর্ট থেকে আমার নাম শ্বর্ণেন্দু ঘাটক আচ্ছা আচ্ছা হ্যাঁ সির আমি",
+    "model_a_avg_logprob": -0.17182295946847828,
+    "model_b_score": null,
+    "spans": [
+      {
+        "kind": "replace",
+        "model_a": "ডেটানালিটিউজ দি জেন এ আই কোর্সের",
+        "model_b": "জ কোর্স এর",
+        "chosen": "A",
+        "confidence": "low",
+        "reason": "Ambiguous; retained Model A with limited matching context"
+      },
+      {
+        "kind": "equal",
+        "model_a": "ব্যাপারে",
+        "model_b": "ব্যাপারে",
+        "chosen": "both",
+        "confidence": "high",
+        "reason": "normalized words agree"
+      },
+      {
+        "kind": "replace",
+        "model_a": "হুম হুম",
+        "model_b": "হম হম হ্যা",
+        "chosen": "A",
+        "confidence": "low",
+        "reason": "Ambiguous; retained Model A with matching words on both sides"
+      },
+      {
+        "kind": "equal",
+        "model_a": "তো সেই জন্য আমি",
+        "model_b": "তো সেই জন্য আমি",
+        "chosen": "both",
+        "confidence": "high",
+        "reason": "normalized words agree"
+      },
+      {
+        "kind": "replace",
+        "model_a": "কল করেছিলম",
+        "model_b": "কাল করেছিলাম",
+        "chosen": "A",
+        "confidence": "low",
+        "reason": "Ambiguous; retained Model A with matching words on both sides"
+      },
+      {
+        "kind": "equal",
+        "model_a": "আমি ফোন করছি",
+        "model_b": "আমি ফোন করছি",
+        "chosen": "both",
+        "confidence": "high",
+        "reason": "normalized words agree"
+      },
+      {
+        "kind": "replace",
+        "model_a": "কারমিক ইন্সপ্রেস",
+        "model_b": "কার্মিক স্পোর্ট",
+        "chosen": "A",
+        "confidence": "low",
+        "reason": "Ambiguous; retained Model A with matching words on both sides"
+      },
+      {
+        "kind": "equal",
+        "model_a": "থেকে আমার নাম",
+        "model_b": "থেকে আমার নাম",
+        "chosen": "both",
+        "confidence": "high",
+        "reason": "normalized words agree"
+      },
+      {
+        "kind": "replace",
+        "model_a": "স্বর্ণেন্দু ফটক",
+        "model_b": "শ্বর্ণেন্দু ঘাটক",
+        "chosen": "A",
+        "confidence": "low",
+        "reason": "Ambiguous; retained Model A with matching words on both sides"
+      },
+      {
+        "kind": "equal",
+        "model_a": "আচ্ছা",
+        "model_b": "আচ্ছা",
+        "chosen": "both",
+        "confidence": "high",
+        "reason": "normalized words agree"
+      },
+      {
+        "kind": "replace",
+        "model_a": "আচ্ছআম",
+        "model_b": "আচ্ছা হ্যাঁ সির",
+        "chosen": "A",
+        "confidence": "low",
+        "reason": "Ambiguous; retained Model A with matching words on both sides"
+      },
+      {
+        "kind": "equal",
+        "model_a": "আমি",
+        "model_b": "আমি",
+        "chosen": "both",
+        "confidence": "high",
+        "reason": "normalized words agree"
+      }
+    ]
+  },
+  {
+    "start": 20.0,
+    "end": 30.0,
+    "model_a": "বলছিলাম আপনাদের আমি ওই ডেট এনাল সেই ফোর্সট দেখছিলা মুহু ঠিক আছে আপনাদ কি অফিস কি এসডিএ বিল্ডিং এ এসডিএ পোর্টস ফ্লোরে আচ্ছা",
+    "model_b": "ছিলাম আপনাদের আমি ওই দাতা অনালস কোর্স টা দেখ দেখছিলাম হম হম ঠিক আছে আপনাদের কি ওফিস কি সদাফ বিল্ডিং এদ বিল্ডিং এ ফোর্থ ফ্লোর এ ফৌর্থ ফ্লোর এ আচ্ছা",
+    "model_a_avg_logprob": -0.19524309012266966,
+    "model_b_score": null,
+    "spans": [
+      {
+        "kind": "replace",
+        "model_a": "বলছিলাম",
+        "model_b": "ছিলাম",
+        "chosen": "A",
+        "confidence": "low",
+        "reason": "Ambiguous; retained Model A with limited matching context"
+      },
+      {
+        "kind": "equal",
+        "model_a": "আপনাদের আমি ওই",
+        "model_b": "আপনাদের আমি ওই",
+        "chosen": "both",
+        "confidence": "high",
+        "reason": "normalized words agree"
+      },
+      {
+        "kind": "replace",
+        "model_a": "ডেট এনাল সেই ফোর্সট দেখছিলা মুহু",
+        "model_b": "দাতা অনালস কোর্স টা দেখ দেখছিলাম হম হম",
+        "chosen": "A",
+        "confidence": "low",
+        "reason": "Ambiguous; retained Model A with matching words on both sides"
+      },
+      {
+        "kind": "equal",
+        "model_a": "ঠিক আছে",
+        "model_b": "ঠিক আছে",
+        "chosen": "both",
+        "confidence": "high",
+        "reason": "normalized words agree"
+      },
+      {
+        "kind": "replace",
+        "model_a": "আপনাদ",
+        "model_b": "আপনাদের",
+        "chosen": "A",
+        "confidence": "low",
+        "reason": "Ambiguous; retained Model A with matching words on both sides"
+      },
+      {
+        "kind": "equal",
+        "model_a": "কি",
+        "model_b": "কি",
+        "chosen": "both",
+        "confidence": "high",
+        "reason": "normalized words agree"
+      },
+      {
+        "kind": "replace",
+        "model_a": "অফিস",
+        "model_b": "ওফিস",
+        "chosen": "A",
+        "confidence": "low",
+        "reason": "Ambiguous; retained Model A with matching words on both sides"
+      },
+      {
+        "kind": "equal",
+        "model_a": "কি",
+        "model_b": "কি",
+        "chosen": "both",
+        "confidence": "high",
+        "reason": "normalized words agree"
+      },
+      {
+        "kind": "replace",
+        "model_a": "এসডিএ",
+        "model_b": "সদাফ বিল্ডিং এদ",
+        "chosen": "A",
+        "confidence": "low",
+        "reason": "Ambiguous; retained Model A with matching words on both sides"
+      },
+      {
+        "kind": "equal",
+        "model_a": "বিল্ডিং এ",
+        "model_b": "বিল্ডিং এ",
+        "chosen": "both",
+        "confidence": "high",
+        "reason": "normalized words agree"
+      },
+      {
+        "kind": "replace",
+        "model_a": "এসডিএ পোর্টস ফ্লোরে",
+        "model_b": "ফোর্থ ফ্লোর এ ফৌর্থ ফ্লোর এ",
+        "chosen": "A",
+        "confidence": "low",
+        "reason": "Ambiguous; retained Model A with matching words on both sides"
+      },
+      {
+        "kind": "equal",
+        "model_a": "আচ্ছা",
+        "model_b": "আচ্ছা",
+        "chosen": "both",
+        "confidence": "high",
+        "reason": "normalized words agree"
+      }
+    ]
+  },
+  {
+    "start": 30.0,
+    "end": 40.0,
+    "model_a": "তাহলে আমার নিচের ফ্লুরি। তো বলছিলাম আমি ডেটেন্যান্সের কস্তে মানে ইন্টারেস্ট আছি তো আপনারা কি অফার করছেন কি কি কস্তিং পড়বে কতদিনে",
+    "model_b": "তাহলে আমার নিচের ফ্লোর এ আহ তো বলছিলাম আমি দাতনানসর কস্ট এ মানে ইন্টারেস্টেড আছি তো আপনারা মানে কী কী ওফের করছেন কিী ক কস্টিং পড়বে কত",
+    "model_a_avg_logprob": -0.16418999681870142,
+    "model_b_score": null,
+    "spans": [
+      {
+        "kind": "equal",
+        "model_a": "তাহলে আমার নিচের",
+        "model_b": "তাহলে আমার নিচের",
+        "chosen": "both",
+        "confidence": "high",
+        "reason": "normalized words agree"
+      },
+      {
+        "kind": "replace",
+        "model_a": "ফ্লুরি।",
+        "model_b": "ফ্লোর এ আহ",
+        "chosen": "A",
+        "confidence": "low",
+        "reason": "Ambiguous; retained Model A with matching words on both sides"
+      },
+      {
+        "kind": "equal",
+        "model_a": "তো বলছিলাম আমি",
+        "model_b": "তো বলছিলাম আমি",
+        "chosen": "both",
+        "confidence": "high",
+        "reason": "normalized words agree"
+      },
+      {
+        "kind": "replace",
+        "model_a": "ডেটেন্যান্সের কস্তে",
+        "model_b": "দাতনানসর কস্ট এ",
+        "chosen": "A",
+        "confidence": "low",
+        "reason": "Ambiguous; retained Model A with matching words on both sides"
+      },
+      {
+        "kind": "equal",
+        "model_a": "মানে",
+        "model_b": "মানে",
+        "chosen": "both",
+        "confidence": "high",
+        "reason": "normalized words agree"
+      },
+      {
+        "kind": "replace",
+        "model_a": "ইন্টারেস্ট",
+        "model_b": "ইন্টারেস্টেড",
+        "chosen": "A",
+        "confidence": "low",
+        "reason": "Ambiguous; retained Model A with matching words on both sides"
+      },
+      {
+        "kind": "equal",
+        "model_a": "আছি তো আপনারা",
+        "model_b": "আছি তো আপনারা",
+        "chosen": "both",
+        "confidence": "high",
+        "reason": "normalized words agree"
+      },
+      {
+        "kind": "replace",
+        "model_a": "কি অফার",
+        "model_b": "মানে কী কী ওফের",
+        "chosen": "A",
+        "confidence": "low",
+        "reason": "Ambiguous; retained Model A with matching words on both sides"
+      },
+      {
+        "kind": "equal",
+        "model_a": "করছেন",
+        "model_b": "করছেন",
+        "chosen": "both",
+        "confidence": "high",
+        "reason": "normalized words agree"
+      },
+      {
+        "kind": "replace",
+        "model_a": "কি কি কস্তিং",
+        "model_b": "কিী ক কস্টিং",
+        "chosen": "A",
+        "confidence": "low",
+        "reason": "Ambiguous; retained Model A with matching words on both sides"
+      },
+      {
+        "kind": "equal",
+        "model_a": "পড়বে",
+        "model_b": "পড়বে",
+        "chosen": "both",
+        "confidence": "high",
+        "reason": "normalized words agree"
+      },
+      {
+        "kind": "replace",
+        "model_a": "কতদিনে",
+        "model_b": "কত",
+        "chosen": "A",
+        "confidence": "low",
+        "reason": "Ambiguous; retained Model A with limited matching context"
+      }
+    ]
+  },
+  {
+    "start": 40.0,
+    "end": 50.0,
+    "model_a": "মানে ডিটেইলস টাইমেন্টও জানতে চাই সেটা আচ্ছা আপনি কি এই বিল্ডিং এ মানো ওয়ার্কিং হ্যাঁ ইন্দ্রাস নেট ওকে আচ্ছে ঠিক আছে তাহলে তো আপনি আপনার অফিসে",
+    "model_b": "ম দেটেলস টা আমি একটু জানতে চাইছি আচ্ছা আপনি কি এই বিল্ডিং এই আ মানে ওয়ারকিং হ্যাঁ ইন্টারসনেট ওকায আচ্ছা ঠিক আছে তাহলে তো আপনি আপার ওফিস",
+    "model_a_avg_logprob": -0.1495509434851908,
+    "model_b_score": null,
+    "spans": [
+      {
+        "kind": "replace",
+        "model_a": "মানে ডিটেইলস টাইমেন্টও",
+        "model_b": "ম দেটেলস টা আমি একটু",
+        "chosen": "A",
+        "confidence": "low",
+        "reason": "Ambiguous; retained Model A with limited matching context"
+      },
+      {
+        "kind": "equal",
+        "model_a": "জানতে",
+        "model_b": "জানতে",
+        "chosen": "both",
+        "confidence": "high",
+        "reason": "normalized words agree"
+      },
+      {
+        "kind": "replace",
+        "model_a": "চাই সেটা",
+        "model_b": "চাইছি",
+        "chosen": "A",
+        "confidence": "low",
+        "reason": "Ambiguous; retained Model A with matching words on both sides"
+      },
+      {
+        "kind": "equal",
+        "model_a": "আচ্ছা আপনি কি এই বিল্ডিং",
+        "model_b": "আচ্ছা আপনি কি এই বিল্ডিং",
+        "chosen": "both",
+        "confidence": "high",
+        "reason": "normalized words agree"
+      },
+      {
+        "kind": "replace",
+        "model_a": "এ মানো ওয়ার্কিং",
+        "model_b": "এই আ মানে ওয়ারকিং",
+        "chosen": "A",
+        "confidence": "low",
+        "reason": "Ambiguous; retained Model A with matching words on both sides"
+      },
+      {
+        "kind": "equal",
+        "model_a": "হ্যাঁ",
+        "model_b": "হ্যাঁ",
+        "chosen": "both",
+        "confidence": "high",
+        "reason": "normalized words agree"
+      },
+      {
+        "kind": "replace",
+        "model_a": "ইন্দ্রাস নেট ওকে আচ্ছে",
+        "model_b": "ইন্টারসনেট ওকায আচ্ছা",
+        "chosen": "A",
+        "confidence": "low",
+        "reason": "Ambiguous; retained Model A with matching words on both sides"
+      },
+      {
+        "kind": "equal",
+        "model_a": "ঠিক আছে তাহলে তো আপনি",
+        "model_b": "ঠিক আছে তাহলে তো আপনি",
+        "chosen": "both",
+        "confidence": "high",
+        "reason": "normalized words agree"
+      },
+      {
+        "kind": "replace",
+        "model_a": "আপনার অফিসে",
+        "model_b": "আপার ওফিস",
+        "chosen": "A",
+        "confidence": "low",
+        "reason": "Ambiguous; retained Model A with limited matching context"
+      }
+    ]
+  },
+  {
+    "start": 50.0,
+    "end": 60.0,
+    "model_a": "চলে আসতে পারেন আপনি কোন টাইমে আসতে বলুন তাহলা আমি আপনাকে এখন একটু ব্যস্ত আছি প্রোডাকশনে যাচ্ছে এই প্রজেক্ট তো আমি আপনাঁকে",
+    "model_b": "চ তাহলে আমি আপনাকে আহ এখন একটু ব্যস্ত আছি প্রডাক্টিয়ান এ যাচ্ছে প্রোজেক্ট তো আমি আপনাকে আহ",
+    "model_a_avg_logprob": -0.10444705533353905,
+    "model_b_score": null,
+    "spans": [
+      {
+        "kind": "replace",
+        "model_a": "চলে আসতে পারেন আপনি কোন টাইমে আসতে বলুন তাহলা",
+        "model_b": "চ তাহলে",
+        "chosen": "A",
+        "confidence": "low",
+        "reason": "Ambiguous; retained Model A with limited matching context"
+      },
+      {
+        "kind": "equal",
+        "model_a": "আমি আপনাকে",
+        "model_b": "আমি আপনাকে",
+        "chosen": "both",
+        "confidence": "high",
+        "reason": "normalized words agree"
+      },
+      {
+        "kind": "insert",
+        "model_a": "",
+        "model_b": "আহ",
+        "chosen": "B",
+        "confidence": "low",
+        "reason": "Model A omitted this span"
+      },
+      {
+        "kind": "equal",
+        "model_a": "এখন একটু ব্যস্ত আছি",
+        "model_b": "এখন একটু ব্যস্ত আছি",
+        "chosen": "both",
+        "confidence": "high",
+        "reason": "normalized words agree"
+      },
+      {
+        "kind": "replace",
+        "model_a": "প্রোডাকশনে",
+        "model_b": "প্রডাক্টিয়ান এ",
+        "chosen": "A",
+        "confidence": "low",
+        "reason": "Ambiguous; retained Model A with matching words on both sides"
+      },
+      {
+        "kind": "equal",
+        "model_a": "যাচ্ছে",
+        "model_b": "যাচ্ছে",
+        "chosen": "both",
+        "confidence": "high",
+        "reason": "normalized words agree"
+      },
+      {
+        "kind": "replace",
+        "model_a": "এই প্রজেক্ট",
+        "model_b": "প্রোজেক্ট",
+        "chosen": "A",
+        "confidence": "low",
+        "reason": "Ambiguous; retained Model A with matching words on both sides"
+      },
+      {
+        "kind": "equal",
+        "model_a": "তো আমি",
+        "model_b": "তো আমি",
+        "chosen": "both",
+        "confidence": "high",
+        "reason": "normalized words agree"
+      },
+      {
+        "kind": "replace",
+        "model_a": "আপনাঁকে",
+        "model_b": "আপনাকে আহ",
+        "chosen": "A",
+        "confidence": "low",
+        "reason": "Ambiguous; retained Model A with limited matching context"
+      }
+    ]
+  },
+  {
+    "start": 60.0,
+    "end": 70.0,
+    "model_a": "টা দুটোর পরে আপনাকে ফোন করে গেলে হবে হ্যাঁ হ্যা আরামসে চলে আসুক এই নাম্বারেই কল",
+    "model_b": "আ এখন কটা বাজার বারোটা মানে দুটো দুটোর পরে আপনাকে ফোন করে গেলে হবে হ্যাঁ হ্যাঁ হ্যাঁ আরামসে চলে আসো অসুবিধা ঠিক আছে এই নম্বার এই কাল কর",
+    "model_a_avg_logprob": -0.14200542305336625,
+    "model_b_score": null,
+    "spans": [
+      {
+        "kind": "replace",
+        "model_a": "টা",
+        "model_b": "আ এখন কটা বাজার বারোটা মানে দুটো",
+        "chosen": "A",
+        "confidence": "low",
+        "reason": "Ambiguous; retained Model A with limited matching context"
+      },
+      {
+        "kind": "equal",
+        "model_a": "দুটোর পরে আপনাকে ফোন করে গেলে হবে হ্যাঁ",
+        "model_b": "দুটোর পরে আপনাকে ফোন করে গেলে হবে হ্যাঁ",
+        "chosen": "both",
+        "confidence": "high",
+        "reason": "normalized words agree"
+      },
+      {
+        "kind": "replace",
+        "model_a": "হ্যা",
+        "model_b": "হ্যাঁ হ্যাঁ",
+        "chosen": "A",
+        "confidence": "low",
+        "reason": "Ambiguous; retained Model A with matching words on both sides"
+      },
+      {
+        "kind": "equal",
+        "model_a": "আরামসে চলে",
+        "model_b": "আরামসে চলে",
+        "chosen": "both",
+        "confidence": "high",
+        "reason": "normalized words agree"
+      },
+      {
+        "kind": "replace",
+        "model_a": "আসুক",
+        "model_b": "আসো অসুবিধা ঠিক আছে",
+        "chosen": "A",
+        "confidence": "low",
+        "reason": "Ambiguous; retained Model A with matching words on both sides"
+      },
+      {
+        "kind": "equal",
+        "model_a": "এই",
+        "model_b": "এই",
+        "chosen": "both",
+        "confidence": "high",
+        "reason": "normalized words agree"
+      },
+      {
+        "kind": "replace",
+        "model_a": "নাম্বারেই কল",
+        "model_b": "নম্বার এই কাল কর",
+        "chosen": "A",
+        "confidence": "low",
+        "reason": "Ambiguous; retained Model A with limited matching context"
+      }
+    ]
+  },
+  {
+    "start": 70.0,
+    "end": 79.872,
+    "model_a": "করবেন আমি আছি ইনস্টিউটে ঠিক আছে? আমাদের ফোর্থ ফ্লোরে হচ্ছে পাঁচশ চৌত্রিশ।",
+    "model_b": "আমি থাক আছি ইন্সটিটিউট এ ঠিক আছে ঠ আছে আমাদের ফৌর্থ ফ্লোর এ হচ্ছে পাঁচশো চৌত্রিশশ চৌত্রিশ ঠিক আছে ঠিক আছে ওকা ওকায ই",
+    "model_a_avg_logprob": -0.15970294021848422,
+    "model_b_score": null,
+    "spans": [
+      {
+        "kind": "delete",
+        "model_a": "করবেন",
+        "model_b": "",
+        "chosen": "A",
+        "confidence": "low",
+        "reason": "Model B omitted this span"
+      },
+      {
+        "kind": "equal",
+        "model_a": "আমি",
+        "model_b": "আমি",
+        "chosen": "both",
+        "confidence": "high",
+        "reason": "normalized words agree"
+      },
+      {
+        "kind": "insert",
+        "model_a": "",
+        "model_b": "থাক",
+        "chosen": "B",
+        "confidence": "low",
+        "reason": "Model A omitted this span"
+      },
+      {
+        "kind": "equal",
+        "model_a": "আছি",
+        "model_b": "আছি",
+        "chosen": "both",
+        "confidence": "high",
+        "reason": "normalized words agree"
+      },
+      {
+        "kind": "replace",
+        "model_a": "ইনস্টিউটে",
+        "model_b": "ইন্সটিটিউট এ",
+        "chosen": "A",
+        "confidence": "low",
+        "reason": "Ambiguous; retained Model A with matching words on both sides"
+      },
+      {
+        "kind": "equal",
+        "model_a": "ঠিক আছে?",
+        "model_b": "ঠিক আছে",
+        "chosen": "both",
+        "confidence": "high",
+        "reason": "normalized words agree"
+      },
+      {
+        "kind": "insert",
+        "model_a": "",
+        "model_b": "ঠ আছে",
+        "chosen": "B",
+        "confidence": "low",
+        "reason": "Model A omitted this span"
+      },
+      {
+        "kind": "equal",
+        "model_a": "আমাদের",
+        "model_b": "আমাদের",
+        "chosen": "both",
+        "confidence": "high",
+        "reason": "normalized words agree"
+      },
+      {
+        "kind": "replace",
+        "model_a": "ফোর্থ ফ্লোরে",
+        "model_b": "ফৌর্থ ফ্লোর এ",
+        "chosen": "A",
+        "confidence": "low",
+        "reason": "Ambiguous; retained Model A with matching words on both sides"
+      },
+      {
+        "kind": "equal",
+        "model_a": "হচ্ছে",
+        "model_b": "হচ্ছে",
+        "chosen": "both",
+        "confidence": "high",
+        "reason": "normalized words agree"
+      },
+      {
+        "kind": "replace",
+        "model_a": "পাঁচশ",
+        "model_b": "পাঁচশো চৌত্রিশশ",
+        "chosen": "A",
+        "confidence": "low",
+        "reason": "Ambiguous; retained Model A with matching words on both sides"
+      },
+      {
+        "kind": "equal",
+        "model_a": "চৌত্রিশ।",
+        "model_b": "চৌত্রিশ",
+        "chosen": "both",
+        "confidence": "high",
+        "reason": "normalized words agree"
+      },
+      {
+        "kind": "insert",
+        "model_a": "",
+        "model_b": "ঠিক আছে ঠিক আছে ওকা ওকায ই",
+        "chosen": "B",
+        "confidence": "low",
+        "reason": "Model A omitted this span"
+      }
+    ]
+  }
+]
