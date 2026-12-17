@@ -1,0 +1,2 @@
+# Optional local Qwen GGUF runtime; requires a C++ toolchain when no wheel is available.
+llama-cpp-python>=0.3.8

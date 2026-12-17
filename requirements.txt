@@ -1,2 +1,7 @@
 faster-whisper==1.2.1
 av<19
+onnxruntime>=1.20
+numpy
+tokenizers
+soundfile
+huggingface_hub

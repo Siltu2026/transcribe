@@ -1,9 +1,12 @@
 """Sequential Bengali ASR and conservative automatic transcript reconciliation."""
 
 import gc
+import importlib.util
 import json
 import re
+import sys
 import unicodedata
+from functools import lru_cache
 from difflib import SequenceMatcher
 from pathlib import Path
 
@@ -12,7 +15,9 @@ from faster_whisper.audio import decode_audio
 
 from transcribe import BENGALI_MODEL, SAMPLE_RATE, find_speakers, load_model, speaker_at
 
-MODEL_B = "parismitaglobalsolutions/indicconformer-sherpa-onnx"
+HIMA_REPO = "Prahaladha/hima-asr-ONNX"
+HIMA_MODEL_PATH = "models/asr/hima-asr-onnx"
+MODEL_B = HIMA_REPO
 CHUNK_SECONDS = 10
 CONTEXT_SECONDS = 1.5
 
@@ -47,6 +52,7 @@ def run_model_a(audio, model_name=BENGALI_MODEL, beam_size=5, vad=True):
                 condition_on_previous_text=False, max_new_tokens=384,
                 repetition_penalty=1.1, no_repeat_ngram_size=4,
                 word_timestamps=True,
+                suppress_tokens=[] if model_name == BENGALI_MODEL else None,
             )
             words = []
             timed_words = []
@@ -68,44 +74,53 @@ def run_model_a(audio, model_name=BENGALI_MODEL, beam_size=5, vad=True):
     return results
 
 
-def run_model_b(audio, repo=MODEL_B):
-    """Run the public AI4Bharat Bengali IndicConformer int8 ONNX export."""
-    try:
-        import sherpa_onnx
-    except ImportError as error:
-        raise RuntimeError(
-            "Model B requires sherpa-onnx. Install requirements-two-model.txt."
-        ) from error
-    from huggingface_hub import hf_hub_download
-
+def load_hima(repo=HIMA_MODEL_PATH):
+    """Load Hima's official CPU int8 ONNX implementation from a local model folder."""
     local = Path(repo)
-    if local.is_dir():
-        model_path = local / "bn" / "model.int8.onnx"
-        tokens_path = local / "tokens.txt"
-        if not model_path.is_file() or not tokens_path.is_file():
-            raise FileNotFoundError(f"Model B directory needs bn/model.int8.onnx and tokens.txt: {local}")
-    else:
-        print(f"Model B: downloading public Bengali ONNX files from {repo}", flush=True)
-        model_path = Path(hf_hub_download(repo, filename="bn/model.int8.onnx"))
-        tokens_path = Path(hf_hub_download(repo, filename="tokens.txt"))
+    required = [
+        "hima_onnx.py", "embed.npy", "keep_ids.json", "start_of_text.npy",
+        "mel_filters.npy", "tokenizer.json", "tokenizer_config.json",
+        "onnx/encoder_model_int8.onnx", "onnx/encoder_model_int8.onnx_data",
+        "onnx/decoder_model_int8.onnx", "onnx/decoder_model_int8.onnx_data",
+    ]
+    if not local.is_dir() or any(not (local / name).is_file() for name in required):
+        from huggingface_hub import snapshot_download
 
-    print(f"Model B: loading {model_path}", flush=True)
-    recognizer = sherpa_onnx.OfflineRecognizer.from_nemo_ctc(
-        model=str(model_path), tokens=str(tokens_path),
-        num_threads=2, decoding_method="greedy_search",
-    )
+        print(f"Downloading Hima-ASR int8 model to {local}", flush=True)
+        local = Path(snapshot_download(
+            HIMA_REPO,
+            local_dir=str(local),
+            allow_patterns=required,
+        ))
+    script = local / "hima_onnx.py"
+    if not script.is_file():
+        raise FileNotFoundError(f"Hima model directory is incomplete: missing {script}")
+    spec = importlib.util.spec_from_file_location("hima_onnx_local", script)
+    if spec is None or spec.loader is None:
+        raise RuntimeError(f"Could not load Hima ONNX adapter: {script}")
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module
+    spec.loader.exec_module(module)
+    return module.HimaONNX(str(local), precision="int8", threads=4)
+
+
+def run_model_b(audio, repo=HIMA_MODEL_PATH):
+    """Run Hima Bengali-English mixed-script ASR in bounded CPU int8 chunks."""
+    print(f"Model B: loading Hima-ASR from {repo}", flush=True)
+    model = load_hima(repo)
     results = []
     try:
         for start, end in chunks(audio):
             print(f"Model B: {start / SAMPLE_RATE:.0f}-{end / SAMPLE_RATE:.0f}s", flush=True)
-            stream = recognizer.create_stream()
-            stream.accept_waveform(SAMPLE_RATE, np.asarray(audio[start:end], dtype=np.float32))
-            recognizer.decode_stream(stream)
+            text = model.transcribe(
+                np.asarray(audio[start:end], dtype=np.float32),
+                language="bn", style="mixed", sampling_rate=SAMPLE_RATE,
+            )
             results.append({"start": start / SAMPLE_RATE, "end": end / SAMPLE_RATE,
-                            "text": stream.result.text.strip(), "score": None})
-            del stream
+                            "text": text.strip(), "words": [], "score": None,
+                            "avg_logprob": None})
     finally:
-        del recognizer
+        del model
         gc.collect()
     return results
 
@@ -155,6 +170,20 @@ def choose_difference(a_words, b_words, a_chunk, left_agreement, right_agreement
     return "A", f"Ambiguous; retained Model A with {context}", "low"
 
 
+@lru_cache(maxsize=1)
+def _keyword_config():
+    from keyword_analysis import load_keywords
+    return load_keywords()
+
+
+def _keyword_hits(text):
+    if not text.strip():
+        return 0
+    from keyword_analysis import analyze_segments
+    result = analyze_segments([{"text": text}], _keyword_config())
+    return result["total_matches"]
+
+
 def reconcile_chunk(a_chunk, b_chunk):
     a_words, b_words = tokens(a_chunk["text"]), tokens(b_chunk["text"])
     a_keys = [normalized(word) for word in a_words]
@@ -172,6 +201,12 @@ def reconcile_chunk(a_chunk, b_chunk):
             selected = a_span
         else:
             chosen, reason, confidence = choose_difference(a_span, b_span, a_chunk, left_match, right_match)
+            # A keyword list may select between two recognizer candidates, but
+            # cannot add wording that neither ASR produced.
+            a_hits, b_hits = _keyword_hits(" ".join(a_span)), _keyword_hits(" ".join(b_span))
+            if b_hits > a_hits:
+                chosen, reason, confidence = (
+                    "B", "Kayees candidate matches more configured keywords", "low")
             selected = a_span if chosen == "A" else b_span
         output.extend(selected)
         details.append({"kind": tag, "model_a": " ".join(a_span), "model_b": " ".join(b_span),
@@ -245,39 +280,63 @@ def read_lines(path):
     return rows
 
 
-def run_pipeline(audio_path, model_a=BENGALI_MODEL, model_b=MODEL_B, beam_size=5, vad=True, speakers=None, correction_model="mt5"):
+def run_pipeline(audio_path, model_a=BENGALI_MODEL, model_b=HIMA_MODEL_PATH, beam_size=5, vad=True,
+                 speakers=None, correction_model="mt5", output_dir=None):
     audio_path = Path(audio_path)
     if not audio_path.is_file():
         raise ValueError(f"Audio file not found: {audio_path}")
     audio = decode_audio(str(audio_path))
-    prefix = audio_path.with_suffix("")
+    output_dir = Path(output_dir) if output_dir else audio_path.parent
+    output_dir.mkdir(parents=True, exist_ok=True)
+    prefix = output_dir / audio_path.stem
     paths = {name: prefix.with_name(prefix.name + suffix) for name, suffix in {
         "model_a": "_model_a.txt", "model_b": "_model_b.txt",
         "comparison": "_comparison.json", "correction": "_context_correction.json",
-        "final": "_final.txt", "quality": "_quality.json",
+        "final": "_final.txt", "srt": "_final.srt", "quality": "_quality.json",
     }.items()}
-    a_chunks = run_model_a(audio, model_a, beam_size, vad)
-    write_lines(paths["model_a"], a_chunks)
-    gc.collect()
-
-    b_error = None
+    hima_error = None
     try:
-        b_chunks = run_model_b(audio, model_b)
+        a_chunks = run_model_b(audio, model_b)
     except Exception as error:
-        b_error = f"{type(error).__name__}: {error}"
-        b_chunks = []
-        print(f"Model B unavailable: {b_error}", flush=True)
-    write_lines(paths["model_b"], b_chunks)
+        hima_error = f"{type(error).__name__}: {error}"
+        a_chunks = []
+        print(f"Hima-ASR unavailable: {hima_error}", flush=True)
     gc.collect()
 
-    return finish_pipeline(audio, audio_path, a_chunks, b_chunks, model_a, model_b,
-                           b_error, speakers, correction_model)
+    kayees_error = None
+    try:
+        b_chunks = run_model_a(audio, model_a, beam_size, vad)
+    except Exception as error:
+        kayees_error = f"{type(error).__name__}: {error}"
+        b_chunks = []
+        print(f"Kayees-ASR unavailable: {kayees_error}", flush=True)
+    gc.collect()
+
+    # Hima is the default transcript candidate because it scored better on the
+    # verified sample. Kayees remains the second candidate for English terms.
+    if not a_chunks and b_chunks:
+        primary_chunks, secondary_chunks = b_chunks, []
+        primary_model, secondary_model, secondary_error = model_a, HIMA_REPO, hima_error
+    else:
+        primary_chunks, secondary_chunks = a_chunks, b_chunks
+        primary_model, secondary_model = HIMA_REPO, model_a
+        secondary_error = kayees_error
+    if not primary_chunks:
+        raise RuntimeError(f"Both ASR models failed (Hima: {hima_error}; Kayees: {kayees_error})")
+    write_lines(paths["model_a"], primary_chunks)
+    write_lines(paths["model_b"], secondary_chunks)
+    return finish_pipeline(audio, audio_path, primary_chunks, secondary_chunks,
+                           primary_model, secondary_model, secondary_error,
+                           speakers, correction_model, output_dir)
 
 
-def rerun_correction(audio_path, correction_model="llm", speakers=None, text_model=None):
+def rerun_correction(audio_path, correction_model="llm", speakers=None, text_model=None,
+                     output_dir=None):
     """Rebuild final outputs from saved ASR transcripts without loading ASR models."""
     audio_path = Path(audio_path)
-    prefix = audio_path.with_suffix("")
+    output_dir = Path(output_dir) if output_dir else audio_path.parent
+    output_dir.mkdir(parents=True, exist_ok=True)
+    prefix = output_dir / audio_path.stem
     a_path = prefix.with_name(prefix.name + "_model_a.txt")
     b_path = prefix.with_name(prefix.name + "_model_b.txt")
     if not a_path.is_file() or not b_path.is_file():
@@ -328,20 +387,27 @@ def rerun_correction(audio_path, correction_model="llm", speakers=None, text_mod
                    "outputs": {"final": str(output), "srt": str(subtitle), "correction": str(report),
                                "model_a": str(a_path), "model_b": str(b_path)}}
         quality_path.write_text(json.dumps(quality, ensure_ascii=False, indent=2), encoding="utf-8")
+        from keyword_analysis import analyze_file
+        _, keyword_json, keyword_csv = analyze_file(output)
+        quality["outputs"].update({"keyword_json": str(keyword_json), "keyword_csv": str(keyword_csv)})
+        quality_path.write_text(json.dumps(quality, ensure_ascii=False, indent=2), encoding="utf-8")
         print(f"Final transcript: {output}", flush=True)
         print(f"Quality report: {quality_path}", flush=True)
         return quality
-    return finish_pipeline(audio, audio_path, a_chunks, b_chunks, BENGALI_MODEL,
-                           MODEL_B, None, speakers, correction_model)
+    return finish_pipeline(audio, audio_path, a_chunks, b_chunks, HIMA_REPO,
+                           BENGALI_MODEL, None, speakers, correction_model, output_dir)
 
 
 def finish_pipeline(audio, audio_path, a_chunks, b_chunks, model_a, model_b,
-                    b_error, speakers, correction_model):
-    prefix = Path(audio_path).with_suffix("")
+                    b_error, speakers, correction_model, output_dir=None):
+    audio_path = Path(audio_path)
+    output_dir = Path(output_dir) if output_dir else audio_path.parent
+    output_dir.mkdir(parents=True, exist_ok=True)
+    prefix = output_dir / audio_path.stem
     paths = {name: prefix.with_name(prefix.name + suffix) for name, suffix in {
         "model_a": "_model_a.txt", "model_b": "_model_b.txt",
         "comparison": "_comparison.json", "correction": "_context_correction.json",
-        "final": "_final.txt", "quality": "_quality.json",
+        "final": "_final.txt", "srt": "_final.srt", "quality": "_quality.json",
     }.items()}
 
     final_chunks = []
@@ -357,7 +423,7 @@ def finish_pipeline(audio, audio_path, a_chunks, b_chunks, model_a, model_b,
         final_chunks.append({"start": a_chunk["start"], "end": a_chunk["end"], "text": merged})
         comparisons.append({"start": a_chunk["start"], "end": a_chunk["end"],
                             "model_a": a_chunk["text"], "model_b": b_chunk["text"] if b_chunk else "",
-                            "model_a_avg_logprob": a_chunk["avg_logprob"],
+                            "model_a_avg_logprob": a_chunk.get("avg_logprob"),
                             "model_b_score": b_chunk.get("score") if b_chunk else None,
                             "spans": spans})
     correction_result = {"status": "disabled", "model": None, "changed_spans": 0}
@@ -375,10 +441,6 @@ def finish_pipeline(audio, audio_path, a_chunks, b_chunks, model_a, model_b,
             print(f"Context correction unavailable: {correction_result['error']}", flush=True)
     paths["correction"].write_text(json.dumps(correction_result, ensure_ascii=False, indent=2), encoding="utf-8")
 
-    from english_terms import format_english_words
-    for chunk in final_chunks:
-        chunk["text"] = format_english_words(chunk["text"])
-
     speaker_error = None
     if speakers is not None:
         try:
@@ -388,12 +450,17 @@ def finish_pipeline(audio, audio_path, a_chunks, b_chunks, model_a, model_b,
             labeled = [line for final_chunk, a_chunk in zip(final_chunks, a_chunks)
                        for line in label_chunk(final_chunk, a_chunk, turns)]
             write_lines(paths["final"], labeled)
+            for index, line in enumerate(labeled):
+                line["end"] = labeled[index + 1]["start"] if index + 1 < len(labeled) else final_chunks[-1]["end"]
+            write_srt(paths["srt"], labeled)
         except Exception as error:
             speaker_error = f"{type(error).__name__}: {error}"
             print(f"Speaker labels unavailable: {speaker_error}", flush=True)
             write_lines(paths["final"], final_chunks)
+            write_srt(paths["srt"], final_chunks)
     else:
         write_lines(paths["final"], final_chunks)
+        write_srt(paths["srt"], final_chunks)
     paths["comparison"].write_text(json.dumps(comparisons, ensure_ascii=False, indent=2), encoding="utf-8")
     total = sum(len(item["spans"]) for item in comparisons)
     high = sum(span["confidence"] == "high" for item in comparisons for span in item["spans"])
@@ -410,6 +477,10 @@ def finish_pipeline(audio, audio_path, a_chunks, b_chunks, model_a, model_b,
                "total_spans": total,
                "confidence_note": "Confidence labels are relative rules, not calibrated probabilities. Model scores are never compared across architectures.",
                "outputs": {key: str(path) for key, path in paths.items()}}
+    paths["quality"].write_text(json.dumps(quality, ensure_ascii=False, indent=2), encoding="utf-8")
+    from keyword_analysis import analyze_file
+    _, keyword_json, keyword_csv = analyze_file(paths["final"])
+    quality["outputs"].update({"keyword_json": str(keyword_json), "keyword_csv": str(keyword_csv)})
     paths["quality"].write_text(json.dumps(quality, ensure_ascii=False, indent=2), encoding="utf-8")
     print(f"Final transcript: {paths['final']}", flush=True)
     print(f"Quality report: {paths['quality']}", flush=True)

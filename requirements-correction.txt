@@ -1,4 +1,4 @@
--r requirements-two-model.txt
+-r requirements.txt
 transformers
 torch
 sentencepiece
