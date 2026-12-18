@@ -178,10 +178,19 @@ def _keyword_config():
 
 def _keyword_hits(text):
     if not text.strip():
-        return 0
+        return (0, 0)
     from keyword_analysis import analyze_segments
     result = analyze_segments([{"text": text}], _keyword_config())
-    return result["total_matches"]
+    hits = result["total_matches"]
+    # When both recognizers found the same configured term, prefer the
+    # candidate that wrote it in Latin script. Bengali-script transliterations
+    # still count as keyword hits, but do not outrank the requested English
+    # spelling in the final mixed-language transcript.
+    latin_hits = sum(
+        1 for item in result["keywords"] for occurrence in item["occurrences"]
+        if any("a" <= char.casefold() <= "z" for char in occurrence["matched_text"])
+    )
+    return (hits, latin_hits)
 
 
 def reconcile_chunk(a_chunk, b_chunk):
@@ -204,9 +213,9 @@ def reconcile_chunk(a_chunk, b_chunk):
             # A keyword list may select between two recognizer candidates, but
             # cannot add wording that neither ASR produced.
             a_hits, b_hits = _keyword_hits(" ".join(a_span)), _keyword_hits(" ".join(b_span))
-            if b_hits > a_hits:
+            if b_hits > a_hits or (b_hits[0] == a_hits[0] and b_hits[1] > a_hits[1]):
                 chosen, reason, confidence = (
-                    "B", "Kayees candidate matches more configured keywords", "low")
+                    "B", "Kayees candidate matches more configured keywords or preserves English script", "low")
             selected = a_span if chosen == "A" else b_span
         output.extend(selected)
         details.append({"kind": tag, "model_a": " ".join(a_span), "model_b": " ".join(b_span),
