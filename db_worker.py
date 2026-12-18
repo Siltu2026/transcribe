@@ -69,9 +69,11 @@ def _find_final(directory, stem):
     raise RuntimeError(f"Transcription did not produce {path.name}")
 
 
-def process_row(row, keywords, output_root):
+def process_row(row, keywords, speakers=2):
     recording_url = row["phone_call_recording_url"]
-    with tempfile.TemporaryDirectory(prefix=f"message-board-{row['id']}-", dir=output_root) as folder:
+    # Keep all downloaded audio and ASR-generated files outside the project.
+    # TemporaryDirectory removes them on success, failure, or interruption.
+    with tempfile.TemporaryDirectory(prefix=f"message-board-{row['id']}-") as folder:
         folder = Path(folder)
         audio_path, original_name, _ = _download_audio_url(recording_url, folder)
         stem = Path(original_name).stem or f"message_board_{row['id']}"
@@ -80,7 +82,7 @@ def process_row(row, keywords, output_root):
         input_path = folder / f"{safe_stem}{audio_path.suffix.lower()}"
         audio_path.rename(input_path)
         command = [sys.executable, str(ROOT / "transcribe.py"), str(input_path),
-                   "--language", "bn", "--speakers", "0", "--output-dir", str(folder)]
+                   "--language", "bn", "--speakers", str(speakers), "--output-dir", str(folder)]
         completed = subprocess.run(command, cwd=ROOT, check=False)
         if completed.returncode:
             raise RuntimeError(f"transcribe.py exited with status {completed.returncode}")
@@ -96,9 +98,7 @@ def process_row(row, keywords, output_root):
         return transcript_text, keyword_summary, report["total_matches"]
 
 
-def process_pending(limit=20):
-    output_root = ROOT / "output" / "db_worker"
-    output_root.mkdir(parents=True, exist_ok=True)
+def process_pending(limit=20, speakers=2):
     connection = connect()
     processed = 0
     try:
@@ -110,7 +110,7 @@ def process_pending(limit=20):
             rows = cursor.fetchall()
         for row in rows:
             try:
-                transcript, keyword_summary, total = process_row(row, keywords, output_root)
+                transcript, keyword_summary, total = process_row(row, keywords, speakers)
                 with connection.cursor() as cursor:
                     cursor.execute(
                         "UPDATE message_boards SET audio_transcript_text=%s, "
@@ -133,5 +133,9 @@ def process_pending(limit=20):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--limit", type=int, default=20)
+    parser.add_argument("--speakers", type=int, default=2,
+                        help="Expected speaker count (default: 2; use 0 for automatic detection)")
     args = parser.parse_args()
-    raise SystemExit(process_pending(max(1, min(args.limit, 20))))
+    if args.speakers < 0:
+        parser.error("--speakers cannot be negative")
+    raise SystemExit(process_pending(max(1, min(args.limit, 20)), args.speakers))
