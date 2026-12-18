@@ -72,7 +72,8 @@ def _run_transcription(job_id):
             job["duration_seconds"] = _duration_seconds(audio_path)
             command = [
                 sys.executable, str(ROOT / "transcribe.py"), str(audio_path),
-                "--language", "bn", "--output-dir", str(job["directory"]),
+                "--language", "bn", "--speakers", "2",
+                "--output-dir", str(job["directory"]),
             ]
             process = subprocess.Popen(
                 command, cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,

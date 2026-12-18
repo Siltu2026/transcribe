@@ -214,16 +214,24 @@ def reconcile_chunk(a_chunk, b_chunk):
     return " ".join(output).strip(), details
 
 
-def label_chunk(final_chunk, a_chunk, turns):
-    """Map merged words to Model A's timestamps, then to diarized turns."""
+def label_chunk(final_chunk, a_chunk, turns, timing_chunk=None):
+    """Map merged words to recognizer timestamps, then to diarized turns.
+
+    Hima's ONNX decoder does not expose word timestamps. Prefer Kayees'
+    timestamps when Hima has no timed words; spreading a whole chunk evenly
+    across ten seconds can cross a speaker boundary.
+    """
     final_words = tokens(final_chunk["text"])
-    a_words = a_chunk.get("words") or []
+    source_chunk = a_chunk if a_chunk.get("words") else (timing_chunk or a_chunk)
+    a_words = source_chunk.get("words") or []
     if not final_words:
         return []
-    if len(a_words) != len(tokens(a_chunk["text"])):
-        a_words = [{"time": a_chunk["start"] + (i + 0.5) *
-                    (a_chunk["end"] - a_chunk["start"]) / max(1, len(tokens(a_chunk["text"]))),
-                    "text": word} for i, word in enumerate(tokens(a_chunk["text"]))]
+    source_tokens = tokens(source_chunk.get("text", ""))
+    if len(a_words) != len(source_tokens):
+        a_words = [{"time": source_chunk["start"] + (i + 0.5) *
+                    (source_chunk["end"] - source_chunk["start"]) /
+                    max(1, len(source_tokens)), "text": word}
+                   for i, word in enumerate(source_tokens)]
     a_keys = [normalized(item["text"]) for item in a_words]
     f_keys = [normalized(word) for word in final_words]
     times = [None] * len(final_words)
@@ -232,8 +240,8 @@ def label_chunk(final_chunk, a_chunk, turns):
             for ai, fi in zip(range(a1, a2), range(f1, f2)):
                 times[fi] = a_words[ai]["time"]
         elif f2 > f1:
-            left = a_words[a1 - 1]["time"] if a1 else a_chunk["start"]
-            right = a_words[a2]["time"] if a2 < len(a_words) else a_chunk["end"]
+            left = a_words[a1 - 1]["time"] if a1 else source_chunk["start"]
+            right = a_words[a2]["time"] if a2 < len(a_words) else source_chunk["end"]
             for i, fi in enumerate(range(f1, f2), 1):
                 times[fi] = left + (right - left) * i / (f2 - f1 + 1)
     groups = []
@@ -248,6 +256,28 @@ def label_chunk(final_chunk, a_chunk, turns):
 
 def write_lines(path, chunks_):
     path.write_text("".join(f"{stamp(chunk['start'])} {chunk['text']}\n" for chunk in chunks_), encoding="utf-8")
+
+
+def merge_adjacent_speaker_lines(lines):
+    """Join consecutive lines from the same detected speaker.
+
+    ASR chunks can split one uninterrupted turn at a ten-second boundary. The
+    diarizer has already assigned both lines, so joining them preserves the
+    detected speaker while producing readable turns like the verified SRT.
+    """
+    merged = []
+    for line in lines:
+        text = line.get("text", "")
+        speaker, separator, spoken = text.partition(": ")
+        if merged and separator and merged[-1].get("speaker") == speaker:
+            merged[-1]["text"] += " " + spoken
+            continue
+        item = dict(line)
+        item["speaker"] = speaker if separator else None
+        merged.append(item)
+    for item in merged:
+        item.pop("speaker", None)
+    return merged
 
 
 def subtitle_time(seconds):
@@ -362,8 +392,11 @@ def rerun_correction(audio_path, correction_model="llm", speakers=None, text_mod
                 turns = find_speakers(audio, speakers)
                 if not turns:
                     raise RuntimeError("Speaker detector found no voice turns")
-                labeled = [line for final_chunk, a_chunk in zip(final_chunks, a_chunks)
-                           for line in label_chunk(final_chunk, a_chunk, turns)]
+                labeled = [line for index, (final_chunk, a_chunk) in enumerate(zip(final_chunks, a_chunks))
+                           for line in label_chunk(
+                               final_chunk, a_chunk, turns,
+                               b_chunks[index] if index < len(b_chunks) else None)]
+                labeled = merge_adjacent_speaker_lines(labeled)
                 write_lines(output, labeled)
                 for i, line in enumerate(labeled):
                     line["end"] = (labeled[i + 1]["start"] if i + 1 < len(labeled)
@@ -447,8 +480,11 @@ def finish_pipeline(audio, audio_path, a_chunks, b_chunks, model_a, model_b,
             turns = find_speakers(audio, speakers)
             if not turns:
                 raise RuntimeError("Speaker detector found no voice turns")
-            labeled = [line for final_chunk, a_chunk in zip(final_chunks, a_chunks)
-                       for line in label_chunk(final_chunk, a_chunk, turns)]
+            labeled = [line for index, (final_chunk, a_chunk) in enumerate(zip(final_chunks, a_chunks))
+                       for line in label_chunk(
+                           final_chunk, a_chunk, turns,
+                           b_chunks[index] if index < len(b_chunks) else None)]
+            labeled = merge_adjacent_speaker_lines(labeled)
             write_lines(paths["final"], labeled)
             for index, line in enumerate(labeled):
                 line["end"] = labeled[index + 1]["start"] if index + 1 < len(labeled) else final_chunks[-1]["end"]

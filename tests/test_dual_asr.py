@@ -61,6 +61,29 @@ class MergeTests(unittest.TestCase):
         self.assertEqual([line["text"] for line in lines],
                          ["Person 1: হ্যালো আমি", "Person 2: বলছি"])
 
+    def test_speaker_labels_use_secondary_timestamps_when_primary_has_none(self):
+        final = {"start": 0.0, "end": 10.0, "text": "হ্যালো আমি বলছি"}
+        primary = {**final, "words": []}
+        timed_candidate = {**final, "text": "হ্যালো আমি বলছি", "words": [
+            {"time": 1.0, "text": "হ্যালো"},
+            {"time": 2.0, "text": "আমি"},
+            {"time": 7.0, "text": "বলছি"},
+        ]}
+        turns = [(0.0, 5.0, "Person 1"), (5.0, 10.0, "Person 2")]
+        lines = dual_asr.label_chunk(final, primary, turns, timed_candidate)
+        self.assertEqual([line["text"] for line in lines],
+                         ["Person 1: হ্যালো আমি", "Person 2: বলছি"])
+
+    def test_adjacent_same_speaker_turns_are_joined(self):
+        lines = dual_asr.merge_adjacent_speaker_lines([
+            {"start": 6.0, "text": "Person 2: আমি বলছি"},
+            {"start": 10.0, "text": "Person 2: একটি course"},
+            {"start": 12.0, "text": "Person 1: হ্যাঁ"},
+        ])
+        self.assertEqual([line["text"] for line in lines], [
+            "Person 2: আমি বলছি একটি course", "Person 1: হ্যাঁ",
+        ])
+
     def test_complete_two_model_pipeline(self):
         with tempfile.TemporaryDirectory() as directory:
             audio = Path(directory) / "call.wav"

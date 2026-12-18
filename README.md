@@ -30,7 +30,7 @@ Start the browser interface from the project directory:
 .venv/bin/python web_app.py
 ```
 
-Open `http://127.0.0.1:8000`. The page uploads audio, runs the default Hima + Kayees Bengali workflow, streams progress and logs, then shows the final transcript and matched keywords. Use **View keywords** to add, edit, remove, or configure aliases; changes save to `keyword_config.json`. Each recording and its generated outputs are isolated in `output/web_jobs/`. **Clear recording and outputs** deletes only that job's audio and generated files from the server. The frontend uses Python's standard library and adds no web framework dependency. The server binds to localhost by default.
+Open `http://127.0.0.1:8000`. The page uploads audio, runs the default Hima + Kayees Bengali workflow with two-speaker diarization, streams progress and logs, then shows the final transcript and matched keywords. Use **View keywords** to add, edit, remove, or configure aliases; changes save to `keyword_config.json`. Each recording and its generated outputs are isolated in `output/web_jobs/`. **Clear recording and outputs** deletes only that job's audio and generated files from the server. The frontend uses Python's standard library and adds no web framework dependency. The server binds to localhost by default.
 
 ## Optional local transcript correction
 
