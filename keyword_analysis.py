@@ -61,8 +61,14 @@ def _similar_english(observed, expected):
         return None
     observed = observed.casefold()
     expected = expected.casefold()
-    if len(expected) < 3 or len(observed) < 3:
+    if len(expected) < 3 or len(observed) < 2:
         return None  # prevents dangerous matches such as AI/is/of
+    if len(expected) == 3 and len(observed) == 2:
+        # Whisper may drop one repeated vowel in short phrase components,
+        # e.g. ``IIT`` -> ``it``. This is only reached for a phrase because
+        # two-letter standalone keywords remain rejected below.
+        if expected[0] != observed[0] or difflib.SequenceMatcher(None, observed, expected).ratio() < 0.75:
+            return None
     if observed[0] != expected[0]:
         # Permit common k/c, v/w, and similar phonetic substitutions, but
         # still reject words with unrelated initial sounds.
