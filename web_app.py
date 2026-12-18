@@ -8,9 +8,10 @@ import subprocess
 import sys
 import threading
 import uuid
+from urllib.parse import unquote, urlsplit
+from urllib.request import Request, urlopen
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import unquote, urlsplit
 
 ROOT = Path(__file__).resolve().parent
 WEB_ROOT = ROOT / "web"
@@ -35,6 +36,45 @@ def _duration_seconds(path):
         return max(0.0, float(result.stdout.strip()))
     except (OSError, ValueError, subprocess.SubprocessError):
         return None
+
+
+def _download_audio_url(url, directory):
+    """Download a bounded HTTP(S) audio resource into a job directory."""
+    parsed = urlsplit(url.strip())
+    if parsed.scheme not in {"http", "https"} or not parsed.netloc or parsed.username or parsed.password:
+        raise ValueError("Audio URL must be a public http:// or https:// URL")
+    request = Request(url.strip(), headers={"User-Agent": "BengaliAudioTranscriber/1.0"})
+    with urlopen(request, timeout=30) as response:
+        final = urlsplit(response.geturl())
+        if final.scheme not in {"http", "https"}:
+            raise ValueError("Audio URL redirected to an unsupported protocol")
+        content_length = response.headers.get("Content-Length")
+        if content_length and int(content_length) > MAX_UPLOAD_BYTES:
+            raise ValueError("Audio URL points to a file larger than the 512 MB limit")
+        name = Path(unquote(final.path)).name or "audio.mp3"
+        extension = Path(name).suffix.lower()
+        if extension not in ALLOWED_EXTENSIONS:
+            content_type = (response.headers.get_content_type() or "").lower()
+            extension = {"audio/mpeg": ".mp3", "audio/wav": ".wav", "audio/x-wav": ".wav",
+                         "audio/mp4": ".m4a", "audio/x-m4a": ".m4a", "audio/ogg": ".ogg",
+                         "audio/webm": ".webm", "audio/flac": ".flac"}.get(content_type, ".mp3")
+        audio_path = Path(directory) / f"recording{extension}"
+        temporary = audio_path.with_suffix(audio_path.suffix + ".downloading")
+        total = 0
+        try:
+            with temporary.open("wb") as stream:
+                while True:
+                    block = response.read(1024 * 1024)
+                    if not block:
+                        break
+                    total += len(block)
+                    if total > MAX_UPLOAD_BYTES:
+                        raise ValueError("Audio URL points to a file larger than the 512 MB limit")
+                    stream.write(block)
+            temporary.replace(audio_path)
+        finally:
+            temporary.unlink(missing_ok=True)
+    return audio_path, name, total
 
 
 def _append_log(job, line):
@@ -239,7 +279,7 @@ class Handler(BaseHTTPRequestHandler):
         return data
 
     def _job_id(self, path):
-        match = re.fullmatch(r"/api/jobs/([0-9a-f]{32})(?:/(upload|transcribe))?", path)
+        match = re.fullmatch(r"/api/jobs/([0-9a-f]{32})(?:/(upload|upload-url|transcribe))?", path)
         return match.groups() if match else (None, None)
 
     def do_GET(self):
@@ -339,6 +379,24 @@ class Handler(BaseHTTPRequestHandler):
                 self._json(200, {"id": job_id, "filename": original_name})
             except Exception as error:
                 self._json(400, {"error": str(error)})
+            return
+        if action == "upload-url":
+            try:
+                payload = self._body_json(limit=16 * 1024)
+                url = payload.get("url")
+                if not isinstance(url, str) or not url.strip():
+                    raise ValueError("Provide an audio URL")
+                with _jobs_lock:
+                    if job["status"] != "created":
+                        raise ValueError("Audio was already uploaded for this recording")
+                audio_path, original_name, length = _download_audio_url(url, job["directory"])
+                with _jobs_lock:
+                    job.update({"audio_path": str(audio_path), "filename": original_name,
+                                "status": "uploaded", "phase": "Ready to transcribe"})
+                    _append_log(job, f"Downloaded {original_name} ({length / (1024 * 1024):.1f} MB).")
+                self._json(200, {"id": job_id, "filename": original_name})
+            except Exception as error:
+                self._json(400, {"error": f"Could not download audio URL: {error}"})
             return
         if action == "transcribe":
             with _jobs_lock:

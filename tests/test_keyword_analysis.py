@@ -107,7 +107,7 @@ class KeywordAnalysisTests(unittest.TestCase):
                                   encoding="utf-8")
             report, _, _ = analyze_transcript_pair(raw, corrected, correction, config)
             item = report["keywords"][0]
-            self.assertEqual(report["total_matches_raw"], 0)
+            self.assertEqual(report["total_matches_raw"], 1)
             self.assertEqual(report["total_matches_corrected"], 1)
             self.assertEqual(item["recovered_count"], 1)
             self.assertEqual(item["possible_uncertain_count"], 1)
@@ -116,7 +116,7 @@ class KeywordAnalysisTests(unittest.TestCase):
                               occurrence["speaker"], occurrence["start_timestamp"]),
                              (1, "exact", "Person 1", 5))
             summary = root / "call_keyword_summary.txt"
-            self.assertIn("Karmick Institute: 0 -> 1", summary.read_text(encoding="utf-8"))
+            self.assertIn("Karmick Institute: 1 -> 1", summary.read_text(encoding="utf-8"))
 
 
 if __name__ == "__main__":

@@ -2,6 +2,7 @@
 
 import argparse
 import csv
+import difflib
 import json
 import re
 import unicodedata
@@ -33,6 +34,52 @@ def _tokens(text):
         raw = text[start:]
         found.append((unicodedata.normalize("NFKC", raw).casefold(), start, len(text)))
     return found
+
+
+def _latin_token(token):
+    """Phonetic matching is deliberately limited to Latin-script words."""
+    return bool(token) and all(ord(char) < 128 for char in token) and any(char.isalpha() for char in token)
+
+
+def _phonetic_key(token):
+    """Coarse English sound key; used only as a second-pass safety check."""
+    token = re.sub(r"[^a-z]", "", token.casefold())
+    # Common substitutions made by Bengali/English ASR output.
+    token = re.sub(r"ph", "f", token)
+    token = re.sub(r"ck|qu|c|q", "k", token)
+    token = re.sub(r"z", "s", token)
+    token = re.sub(r"v", "w", token)
+    token = re.sub(r"d", "t", token)
+    token = re.sub(r"b", "p", token)
+    token = re.sub(r"([aeiou])\\1+", r"\\1", token)
+    return re.sub(r"[aeiou]", "", token)
+
+
+def _similar_english(observed, expected):
+    """Return a conservative similarity score, or None for non-English/short words."""
+    if not (_latin_token(observed) and _latin_token(expected)):
+        return None
+    observed = observed.casefold()
+    expected = expected.casefold()
+    if len(expected) < 3 or len(observed) < 3:
+        return None  # prevents dangerous matches such as AI/is/of
+    if observed[0] != expected[0]:
+        # Permit common k/c, v/w, and similar phonetic substitutions, but
+        # still reject words with unrelated initial sounds.
+        observed_initial = _phonetic_key(observed)[:1]
+        expected_initial = _phonetic_key(expected)[:1]
+        if not observed_initial or observed_initial != expected_initial:
+            return None
+    ratio = difflib.SequenceMatcher(None, observed, expected).ratio()
+    sound_observed, sound_expected = _phonetic_key(observed), _phonetic_key(expected)
+    sound_match = bool(sound_observed and sound_observed == sound_expected)
+    # Longer names often lose their first consonant in Bengali ASR (for
+    # example ``curmic`` for ``Karmick``), so an identical consonant skeleton
+    # is enough at a lower edit-ratio threshold.
+    threshold = 0.64 if len(expected) <= 4 else (0.60 if len(expected) >= 6 else 0.72)
+    if ratio >= (0.80 if len(expected) >= 8 else 0.86) or (sound_match and ratio >= threshold):
+        return ratio
+    return None
 
 
 def _seconds(hours, minutes, seconds, millis="0"):
@@ -118,7 +165,7 @@ def load_keywords(config_path=DEFAULT_CONFIG):
 
 
 def analyze_segments(segments, keyword_config):
-    """Match complete token sequences; configured aliases are the only variants."""
+    """Match exact/alias phrases, then conservative English phonetic variants."""
     reports = []
     total_matches = 0
     for item in keyword_config:
@@ -132,6 +179,7 @@ def analyze_segments(segments, keyword_config):
                 if tokens not in patterns or is_exact:
                     patterns[tokens] = {"alias": alias, "match_type": "exact" if is_exact else "alias"}
         ordered = sorted(patterns, key=lambda tokens: (-len(tokens), -sum(map(len, tokens))))
+        keyword_tokens = tuple(token[0] for token in _tokens(keyword))
         occurrences = []
         per_speaker = Counter()
         for segment_index, segment in enumerate(segments, 1):
@@ -164,6 +212,37 @@ def analyze_segments(segments, keyword_config):
                         per_speaker[speaker] += 1
                     occupied.update(range(index, end))
                     break
+                if any(pos in occupied for pos in range(index, index + 1)):
+                    continue
+                # Second pass: match a complete English keyword phrase by sound.
+                # Bengali-script tokens are never approximated, and short terms
+                # such as "AI" require an explicit alias to avoid false positives.
+                end = index + len(keyword_tokens)
+                if end > len(tokens) or any(pos in occupied for pos in range(index, end)):
+                    continue
+                observed = tuple(token[0] for token in tokens[index:end])
+                scores = [_similar_english(got, want) for got, want in zip(observed, keyword_tokens)]
+                if not scores or any(score is None for score in scores):
+                    continue
+                if len(scores) > 1 and sum(scores) / len(scores) < 0.70:
+                    continue
+                char_start, char_end = tokens[index][1], tokens[end - 1][2]
+                speaker = segment.get("speaker")
+                start_timestamp = segment.get("start", segment.get("start_timestamp"))
+                end_timestamp = segment.get("end", segment.get("end_timestamp"))
+                occurrences.append({
+                    "matched_text": text[char_start:char_end],
+                    "timestamp": start_timestamp,
+                    "start_timestamp": start_timestamp,
+                    "end_timestamp": end_timestamp,
+                    "speaker": speaker,
+                    "segment_id": segment.get("segment_id", segment_index),
+                    "match_type": "phonetic",
+                    "approximate": bool(segment.get("approximate", start_timestamp is not None)),
+                })
+                if speaker:
+                    per_speaker[speaker] += 1
+                occupied.update(range(index, end))
         reports.append({"keyword": keyword, "count": len(occurrences),
                         "speaker_counts": dict(sorted(per_speaker.items())),
                         "occurrences": occurrences})

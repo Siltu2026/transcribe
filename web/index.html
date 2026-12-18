@@ -31,6 +31,10 @@
     .hint { margin: 7px 0 0; color: var(--muted); font-size: 13px; line-height: 1.55; }
     .drop { border: 1.5px dashed #bac9d3; border-radius: 13px; background: #fbfcfd; min-height: 148px; margin-top: 21px; display: grid; place-items: center; text-align: center; padding: 20px; transition: .15s ease; }
     .drop.drag { border-color: var(--blue); background: var(--blue-pale); }
+    .url-row { display: flex; gap: 9px; margin-top: 19px; }
+    .url-row input { flex: 1; min-width: 0; padding: 11px 12px; border: 1px solid #dce2e8; border-radius: 9px; outline: 0; font-size: 13px; }
+    .url-row input:focus { border-color: var(--blue); box-shadow: 0 0 0 2px #e4f1f5; }
+    .url-row .button { white-space: nowrap; }
     .upload-icon { width: 38px; height: 38px; display: grid; place-items: center; border-radius: 12px; background: var(--blue-pale); color: var(--blue); font-size: 19px; margin: 0 auto 10px; }
     .drop strong { display: block; font-size: 14px; }
     .drop span { display: block; color: var(--muted); font-size: 12px; margin-top: 5px; }
@@ -106,6 +110,10 @@
           <div class="section-head">
             <div><h2>Upload a recording</h2><p class="hint">Choose an audio file to transcribe and check against your keyword list.</p></div>
           </div>
+          <div class="url-row">
+            <input id="audioUrl" type="url" placeholder="Or paste a direct audio URL (https://...)" aria-label="Audio URL">
+            <button id="loadUrlButton" class="button secondary" type="button">Use URL</button>
+          </div>
           <label class="drop" id="dropZone" for="audioFile">
             <span>
               <span class="upload-icon">↑</span>
@@ -162,6 +170,8 @@
 
   <script>
     const audioInput = document.getElementById('audioFile');
+    const audioUrl = document.getElementById('audioUrl');
+    const loadUrlButton = document.getElementById('loadUrlButton');
     const dropZone = document.getElementById('dropZone');
     const transcribeButton = document.getElementById('transcribeButton');
     const clearButton = document.getElementById('clearButton');
@@ -217,6 +227,7 @@
       transcribeButton.disabled = active || status !== 'uploaded';
       clearButton.disabled = active || !jobId;
       audioInput.disabled = active;
+      loadUrlButton.disabled = active;
     }
 
     function renderMatches(job) {
@@ -281,6 +292,7 @@
         sessionStorage.removeItem('transcriptionJobId');
         jobId = null;
         audioInput.value = '';
+        audioUrl.value = '';
         selectedFile.textContent = 'No audio uploaded';
         results.style.display = 'none';
         transcript.textContent = '';
@@ -296,6 +308,7 @@
 
     async function uploadFile(file) {
       if (!file) return;
+      audioUrl.value = '';
       showNotice('');
       if (jobId) await clearCurrentJob(false);
       if (file.size > 512 * 1024 * 1024) {
@@ -321,6 +334,32 @@
         setStatus('failed', 'Upload failed', 0);
         clearButton.disabled = !jobId;
       }
+    }
+
+    async function uploadUrl() {
+      const url = audioUrl.value.trim();
+      if (!url) { showNotice('Paste an audio URL first.'); return; }
+      showNotice('');
+      if (jobId) await clearCurrentJob(false);
+      setStatus('queued', 'Downloading audio', 0);
+      loadUrlButton.disabled = true;
+      transcribeButton.disabled = true;
+      try {
+        const created = await requestJson('/api/jobs', { method: 'POST' });
+        jobId = created.id;
+        sessionStorage.setItem('transcriptionJobId', jobId);
+        await requestJson(`/api/jobs/${jobId}/upload-url`, {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ url }),
+        });
+        audioInput.value = '';
+        setStatus('uploaded', 'Ready to transcribe', 0);
+        clearButton.disabled = false;
+      } catch (error) {
+        showNotice(error.message);
+        setStatus('failed', 'URL download failed', 0);
+        clearButton.disabled = !jobId;
+      } finally { loadUrlButton.disabled = false; }
     }
 
     async function startTranscription() {
@@ -420,6 +459,8 @@
       }
     });
     audioInput.addEventListener('change', () => uploadFile(audioInput.files[0]));
+    loadUrlButton.addEventListener('click', uploadUrl);
+    audioUrl.addEventListener('keydown', event => { if (event.key === 'Enter') uploadUrl(); });
     dropZone.addEventListener('dragover', event => { event.preventDefault(); dropZone.classList.add('drag'); });
     dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drag'));
     dropZone.addEventListener('drop', event => {
