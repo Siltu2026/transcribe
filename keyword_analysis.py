@@ -73,11 +73,16 @@ def _similar_english(observed, expected):
     ratio = difflib.SequenceMatcher(None, observed, expected).ratio()
     sound_observed, sound_expected = _phonetic_key(observed), _phonetic_key(expected)
     sound_match = bool(sound_observed and sound_observed == sound_expected)
+    sound_ratio = difflib.SequenceMatcher(None, sound_observed, sound_expected).ratio() if sound_observed and sound_expected else 0
     # Longer names often lose their first consonant in Bengali ASR (for
     # example ``curmic`` for ``Karmick``), so an identical consonant skeleton
     # is enough at a lower edit-ratio threshold.
     threshold = 0.64 if len(expected) <= 4 else (0.60 if len(expected) >= 6 else 0.72)
-    if ratio >= (0.80 if len(expected) >= 8 else 0.86) or (sound_match and ratio >= threshold):
+    if (ratio >= (0.80 if len(expected) >= 8 else 0.86)
+            or (sound_match and ratio >= threshold)
+            # Allows phrase components such as ``patna`` -> ``partner``
+            # when their consonant skeleton remains strongly similar.
+            or (len(expected) >= 4 and sound_ratio >= 0.75 and ratio >= 0.55)):
         return ratio
     return None
 

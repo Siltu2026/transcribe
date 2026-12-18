@@ -1,0 +1,137 @@
+"""Cron worker for transcribing pending message-board call recordings."""
+
+import argparse
+import os
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+import pymysql
+
+from keyword_analysis import analyze_segments
+from web_app import _download_audio_url
+
+ROOT = Path(__file__).resolve().parent
+PENDING_SQL = (
+    "SELECT * FROM message_boards "
+    "WHERE phone_call_recording_url IS NOT NULL "
+    "AND audio_keywords_total_count IS NULL ORDER BY id LIMIT 20"
+)
+
+
+def _load_dotenv():
+    """Load simple KEY=value entries without requiring another dependency."""
+    path = ROOT / ".env"
+    if not path.is_file():
+        return
+    for line in path.read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, value = line.split("=", 1)
+        os.environ.setdefault(key.strip(), value.strip().strip("\"'"))
+
+
+_load_dotenv()
+
+
+def _env(name, default=None):
+    return os.environ.get(name, default)
+
+
+def connect():
+    return pymysql.connect(
+        host=_env("DB_HOST", "127.0.0.1"),
+        port=int(_env("DB_PORT", "3306")),
+        user=_env("DB_USER", "db"),
+        password=_env("DB_PASSWORD", "db"),
+        database=_env("DB_NAME", "kicrm_live"),
+        charset="utf8mb4", cursorclass=pymysql.cursors.DictCursor,
+        autocommit=False,
+    )
+
+
+def load_keywords(connection):
+    with connection.cursor() as cursor:
+        cursor.execute("SELECT var_val FROM settings WHERE setting_var=%s", ("phone_call_keywords",))
+        row = cursor.fetchone()
+    if not row or not row.get("var_val"):
+        return []
+    return [{"keyword": value.strip(), "aliases": []}
+            for value in row["var_val"].split(",") if value.strip()]
+
+
+def _find_final(directory, stem):
+    path = directory / f"{stem}_final.txt"
+    if path.is_file():
+        return path
+    raise RuntimeError(f"Transcription did not produce {path.name}")
+
+
+def process_row(row, keywords, output_root):
+    recording_url = row["phone_call_recording_url"]
+    with tempfile.TemporaryDirectory(prefix=f"message-board-{row['id']}-", dir=output_root) as folder:
+        folder = Path(folder)
+        audio_path, original_name, _ = _download_audio_url(recording_url, folder)
+        stem = Path(original_name).stem or f"message_board_{row['id']}"
+        safe_stem = "".join(char if char.isalnum() or char in "._-" else "_" for char in stem).strip("._")
+        safe_stem = safe_stem or f"message_board_{row['id']}"
+        input_path = folder / f"{safe_stem}{audio_path.suffix.lower()}"
+        audio_path.rename(input_path)
+        command = [sys.executable, str(ROOT / "transcribe.py"), str(input_path),
+                   "--language", "bn", "--speakers", "0", "--output-dir", str(folder)]
+        completed = subprocess.run(command, cwd=ROOT, check=False)
+        if completed.returncode:
+            raise RuntimeError(f"transcribe.py exited with status {completed.returncode}")
+        transcript_path = _find_final(folder, safe_stem)
+        transcript_text = transcript_path.read_text(encoding="utf-8").strip()
+        # Analyze the final transcript using only the database keyword list.
+        from keyword_analysis import read_transcript
+        report = analyze_segments(read_transcript(transcript_path), keywords)
+        matched = [item for item in report["keywords"] if item["count"]]
+        lines = ["Matched keywords:"]
+        lines.extend(f"{item['keyword']}: {item['count']}" for item in matched)
+        keyword_summary = "\n".join(lines)
+        return transcript_text, keyword_summary, report["total_matches"]
+
+
+def process_pending(limit=20):
+    output_root = ROOT / "output" / "db_worker"
+    output_root.mkdir(parents=True, exist_ok=True)
+    connection = connect()
+    processed = 0
+    try:
+        keywords = load_keywords(connection)
+        if not keywords:
+            raise RuntimeError("No phone_call_keywords value found in settings")
+        with connection.cursor() as cursor:
+            cursor.execute(PENDING_SQL.replace("LIMIT 20", "LIMIT %s"), (int(limit),))
+            rows = cursor.fetchall()
+        for row in rows:
+            try:
+                transcript, keyword_summary, total = process_row(row, keywords, output_root)
+                with connection.cursor() as cursor:
+                    cursor.execute(
+                        "UPDATE message_boards SET audio_transcript_text=%s, "
+                        "audio_keywords_total_count=%s, audio_keywords_wise_count=%s WHERE id=%s",
+                        (transcript, total, keyword_summary, row["id"]),
+                    )
+                connection.commit()
+                processed += 1
+                print(f"Processed message_boards.id={row['id']} ({total} keyword matches)", flush=True)
+            except Exception as error:
+                connection.rollback()
+                print(f"Failed message_boards.id={row['id']}: {type(error).__name__}: {error}",
+                      file=sys.stderr, flush=True)
+    finally:
+        connection.close()
+    print(f"Completed: {processed}/{len(rows)} recordings processed", flush=True)
+    return 0
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--limit", type=int, default=20)
+    args = parser.parse_args()
+    raise SystemExit(process_pending(max(1, min(args.limit, 20))))

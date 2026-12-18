@@ -5,3 +5,4 @@ numpy
 tokenizers
 soundfile
 huggingface_hub
+pymysql>=1.1.0
