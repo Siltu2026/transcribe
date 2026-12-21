@@ -1,6 +1,7 @@
 """Cron worker for transcribing pending message-board call recordings."""
 
 import argparse
+import json
 import os
 import subprocess
 import sys
@@ -92,8 +93,9 @@ def process_row(row, keywords, speakers=2):
         from keyword_analysis import read_transcript
         report = analyze_segments(read_transcript(transcript_path), keywords)
         matched = [item for item in report["keywords"] if item["count"]]
-        keyword_summary = "\n".join(
-            f"{item['keyword']}: {item['count']}" for item in matched
+        keyword_summary = json.dumps(
+            {item["keyword"]: item["count"] for item in matched},
+            ensure_ascii=False,
         )
         return transcript_text, keyword_summary, report["total_matches"]
 
