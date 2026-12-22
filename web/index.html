@@ -1,0 +1,482 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>Audio Transcript</title>
+  <style>
+    :root {
+      --ink: #1d2939; --muted: #667085; --line: #e5e9ef; --paper: #f5f7fa;
+      --white: #fff; --blue: #176b87; --blue-dark: #10566e; --blue-pale: #e8f4f7;
+      --green: #24856b; --red: #b54747; --shadow: 0 12px 34px rgba(25, 43, 60, .07);
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; color: var(--ink); background: var(--paper); }
+    button, input { font: inherit; }
+    button { cursor: pointer; }
+    .topbar { background: var(--white); border-bottom: 1px solid var(--line); }
+    .topbar-inner { max-width: 1280px; margin: auto; padding: 22px 30px; display: flex; align-items: center; gap: 14px; }
+    .brand-mark { width: 42px; height: 42px; display: grid; place-items: center; border-radius: 13px; color: white; background: var(--blue); font-size: 21px; }
+    h1 { font-size: 19px; line-height: 1.2; margin: 0; letter-spacing: -.02em; }
+    .subtitle { color: var(--muted); font-size: 13px; margin-top: 4px; }
+    main { max-width: 1280px; margin: 32px auto; padding: 0 30px 44px; }
+    .layout { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 22px; align-items: start; }
+    .stack { display: grid; gap: 20px; min-width: 0; }
+    .card { background: var(--white); border: 1px solid var(--line); border-radius: 17px; box-shadow: var(--shadow); }
+    .card-pad { padding: 24px; }
+    .section-head { display: flex; justify-content: space-between; gap: 18px; align-items: flex-start; }
+    h2 { margin: 0; font-size: 16px; letter-spacing: -.01em; }
+    .hint { margin: 7px 0 0; color: var(--muted); font-size: 13px; line-height: 1.55; }
+    .drop { border: 1.5px dashed #bac9d3; border-radius: 13px; background: #fbfcfd; min-height: 148px; margin-top: 21px; display: grid; place-items: center; text-align: center; padding: 20px; transition: .15s ease; }
+    .drop.drag { border-color: var(--blue); background: var(--blue-pale); }
+    .url-row { display: flex; gap: 9px; margin-top: 19px; }
+    .url-row input { flex: 1; min-width: 0; padding: 11px 12px; border: 1px solid #dce2e8; border-radius: 9px; outline: 0; font-size: 13px; }
+    .url-row input:focus { border-color: var(--blue); box-shadow: 0 0 0 2px #e4f1f5; }
+    .url-row .button { white-space: nowrap; }
+    .upload-icon { width: 38px; height: 38px; display: grid; place-items: center; border-radius: 12px; background: var(--blue-pale); color: var(--blue); font-size: 19px; margin: 0 auto 10px; }
+    .drop strong { display: block; font-size: 14px; }
+    .drop span { display: block; color: var(--muted); font-size: 12px; margin-top: 5px; }
+    .file-input { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0); }
+    .button { border: 0; border-radius: 10px; min-height: 42px; padding: 0 16px; font-weight: 650; font-size: 13px; transition: .15s ease; }
+    .button:disabled { cursor: not-allowed; opacity: .48; }
+    .primary { color: white; background: var(--blue); }
+    .primary:hover:not(:disabled) { background: var(--blue-dark); }
+    .secondary { color: var(--ink); background: #f0f2f5; border: 1px solid #e0e4e9; }
+    .secondary:hover:not(:disabled) { background: #e8ebef; }
+    .danger { color: var(--red); background: #fff; border: 1px solid #ecd1d1; }
+    .danger:hover:not(:disabled) { background: #fff7f7; }
+    .button-row { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin-top: 17px; }
+    .selected-file { color: var(--muted); font-size: 12px; margin-left: auto; overflow-wrap: anywhere; }
+    .progress-area { margin-top: 22px; }
+    .progress-label { display: flex; justify-content: space-between; color: var(--muted); font-size: 12px; margin-bottom: 8px; }
+    .progress-track { height: 9px; background: #e9edf1; border-radius: 99px; overflow: hidden; }
+    .progress-fill { height: 100%; width: 0%; border-radius: inherit; background: linear-gradient(90deg, #1b7894, #3aa58c); transition: width .35s ease; }
+    .status-line { display: flex; gap: 8px; align-items: center; margin-top: 11px; font-size: 12px; color: var(--muted); }
+    .status-dot { width: 7px; height: 7px; border-radius: 50%; background: #aab4bf; }
+    .status-dot.running { background: #d59c37; box-shadow: 0 0 0 4px #f9f1df; }
+    .status-dot.completed { background: var(--green); }
+    .status-dot.failed { background: var(--red); }
+    .notice { display: none; margin-top: 14px; padding: 11px 13px; border-radius: 9px; background: #fff1f0; color: #9c3535; font-size: 12px; line-height: 1.5; }
+    details.logs { margin-top: 20px; border-top: 1px solid var(--line); padding-top: 15px; }
+    details.logs summary { cursor: pointer; font-size: 12px; color: var(--muted); font-weight: 650; }
+    .log-window { margin: 12px 0 0; height: 178px; overflow: auto; padding: 13px; color: #d9e6ee; background: #152431; border-radius: 10px; font: 11px/1.55 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
+    .results { display: none; }
+    .result-title { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin-bottom: 16px; }
+    .complete-pill { color: #16684e; background: #e7f5ef; border-radius: 99px; padding: 6px 10px; font-size: 11px; font-weight: 700; }
+    .transcript { margin: 14px 0 0; padding: 17px; background: #fbfcfd; border: 1px solid var(--line); border-radius: 11px; white-space: pre-wrap; overflow-wrap: anywhere; font: 14px/1.85 "Noto Sans Bengali", "Nirmala UI", sans-serif; max-height: 520px; overflow: auto; }
+    .keyword-heading { margin-top: 23px; display: flex; align-items: baseline; justify-content: space-between; gap: 14px; }
+    .match-total { color: var(--muted); font-size: 12px; }
+    .match-list { display: grid; gap: 9px; margin-top: 13px; }
+    .match-row { display: grid; grid-template-columns: minmax(130px, 1fr) auto minmax(150px, 1.5fr); gap: 14px; align-items: center; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; }
+    .match-name { font-size: 13px; font-weight: 650; }
+    .match-count { min-width: 30px; text-align: center; padding: 5px 8px; border-radius: 8px; color: var(--blue-dark); background: var(--blue-pale); font-size: 12px; font-weight: 750; }
+    .match-mentions { color: var(--muted); font-size: 11px; line-height: 1.55; overflow-wrap: anywhere; }
+    .empty { padding: 17px; border: 1px dashed var(--line); border-radius: 10px; color: var(--muted); font-size: 12px; }
+    aside { position: sticky; top: 22px; }
+    .side-card { padding: 21px; }
+    .side-icon { width: 40px; height: 40px; display: grid; place-items: center; margin-bottom: 16px; border-radius: 12px; color: var(--blue); background: var(--blue-pale); font-size: 19px; }
+    .side-button { width: 100%; margin-top: 17px; }
+    .keyword-count { margin-top: 14px; color: var(--muted); font-size: 12px; }
+    .privacy { border-top: 1px solid var(--line); margin-top: 19px; padding-top: 15px; color: var(--muted); font-size: 11px; line-height: 1.6; }
+    .keyword-panel { display: none; margin-top: 15px; border-top: 1px solid var(--line); padding-top: 15px; }
+    .keyword-panel.open { display: block; }
+    .keyword-list { display: grid; gap: 10px; max-height: 420px; overflow: auto; padding-right: 3px; }
+    .keyword-item { display: grid; gap: 6px; padding: 10px; border: 1px solid var(--line); border-radius: 10px; }
+    .keyword-item label { color: var(--muted); font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .07em; }
+    .keyword-item input { width: 100%; min-width: 0; padding: 8px 9px; border: 1px solid #dce2e8; border-radius: 7px; outline: 0; font-size: 12px; }
+    .keyword-item input:focus { border-color: var(--blue); box-shadow: 0 0 0 2px #e4f1f5; }
+    .keyword-item .remove-row { justify-self: end; border: 0; background: transparent; color: var(--red); font-size: 11px; padding: 2px; }
+    .editor-actions { display: grid; gap: 8px; margin-top: 12px; }
+    .editor-actions .button { width: 100%; }
+    .editor-error { color: var(--red); min-height: 15px; font-size: 11px; line-height: 1.4; margin-top: 8px; }
+    @media (max-width: 850px) { .layout { grid-template-columns: 1fr; } aside { position: static; grid-row: 1; } .side-card { padding: 17px; } .side-icon { display: none; } .privacy { margin-top: 14px; } }
+    @media (max-width: 600px) { .topbar-inner { padding: 17px 18px; } main { margin-top: 19px; padding: 0 14px 28px; } .card-pad { padding: 18px; } .selected-file { width: 100%; margin-left: 0; } .match-row { grid-template-columns: 1fr auto; } .match-mentions { grid-column: 1 / -1; } }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand-mark" aria-hidden="true">◖</div>
+      <div><h1>Audio Transcript</h1><div class="subtitle">Bengali and English transcription with keyword matching</div></div>
+    </div>
+  </header>
+
+  <main>
+    <div class="layout">
+      <div class="stack">
+        <section class="card card-pad">
+          <div class="section-head">
+            <div><h2>Upload a recording</h2><p class="hint">Choose an audio file to transcribe and check against your keyword list.</p></div>
+          </div>
+          <div class="url-row">
+            <input id="audioUrl" type="url" placeholder="Or paste a direct audio URL (https://...)" aria-label="Audio URL">
+            <button id="loadUrlButton" class="button secondary" type="button">Use URL</button>
+          </div>
+          <label class="drop" id="dropZone" for="audioFile">
+            <span>
+              <span class="upload-icon">↑</span>
+              <strong>Drop an audio file here or browse</strong>
+              <span>WAV, MP3, M4A, FLAC, OGG, OPUS, WEBM or MP4 · up to 512 MB</span>
+            </span>
+          </label>
+          <input class="file-input" id="audioFile" type="file" accept="audio/*,.m4a,.flac,.ogg,.opus,.webm,.mp4">
+          <div class="button-row">
+            <button id="transcribeButton" class="button primary" disabled>Transcribe and find keywords</button>
+            <button id="clearButton" class="button danger" disabled>Clear recording and outputs</button>
+            <span id="selectedFile" class="selected-file">No audio uploaded</span>
+          </div>
+          <div class="progress-area" aria-live="polite">
+            <div class="progress-label"><span id="phaseLabel">Ready</span><span id="progressPercent">0%</span></div>
+            <div class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="progressTrack"><div id="progressFill" class="progress-fill"></div></div>
+            <div class="status-line"><span id="statusDot" class="status-dot"></span><span id="statusText">Upload a recording to get started.</span></div>
+            <div id="notice" class="notice"></div>
+          </div>
+          <details class="logs" id="logsDetails">
+            <summary>Transcription logs</summary>
+            <pre id="logs" class="log-window">Logs will appear here after transcription starts.</pre>
+          </details>
+        </section>
+
+        <section id="results" class="card card-pad results">
+          <div class="result-title"><div><h2>Transcription result</h2><p class="hint">Generated from the uploaded recording.</p></div><span class="complete-pill">Completed</span></div>
+          <pre id="transcript" class="transcript"></pre>
+          <div class="keyword-heading"><h2>Matched keywords</h2><span class="match-total" id="matchTotal"></span></div>
+          <div id="matchList" class="match-list"></div>
+        </section>
+      </div>
+
+      <aside>
+        <section class="card side-card">
+          <div class="side-icon" aria-hidden="true">⌕</div>
+          <h2>Keyword list</h2>
+          <p class="hint">Manage the terms that will be counted in each transcript. Changes are saved for future recordings too.</p>
+          <button id="viewKeywords" class="button secondary side-button" aria-expanded="false">View keywords</button>
+          <div class="keyword-count" id="keywordCount">Loading keyword list…</div>
+          <div id="keywordPanel" class="keyword-panel">
+            <div id="keywordList" class="keyword-list"></div>
+            <div class="editor-actions">
+              <button id="addKeyword" class="button secondary">Add keyword</button>
+              <button id="saveKeywords" class="button primary">Save keyword list</button>
+            </div>
+            <div id="editorError" class="editor-error" role="alert"></div>
+          </div>
+          <div class="privacy">Recordings and results are stored under this project's <code>output/web_jobs</code> folder. Clear removes the selected recording and its generated files from the server.</div>
+        </section>
+      </aside>
+    </div>
+  </main>
+
+  <script>
+    const audioInput = document.getElementById('audioFile');
+    const audioUrl = document.getElementById('audioUrl');
+    const loadUrlButton = document.getElementById('loadUrlButton');
+    const dropZone = document.getElementById('dropZone');
+    const transcribeButton = document.getElementById('transcribeButton');
+    const clearButton = document.getElementById('clearButton');
+    const selectedFile = document.getElementById('selectedFile');
+    const phaseLabel = document.getElementById('phaseLabel');
+    const progressPercent = document.getElementById('progressPercent');
+    const progressFill = document.getElementById('progressFill');
+    const progressTrack = document.getElementById('progressTrack');
+    const statusText = document.getElementById('statusText');
+    const statusDot = document.getElementById('statusDot');
+    const notice = document.getElementById('notice');
+    const logs = document.getElementById('logs');
+    const results = document.getElementById('results');
+    const transcript = document.getElementById('transcript');
+    const matchList = document.getElementById('matchList');
+    const matchTotal = document.getElementById('matchTotal');
+    const keywordPanel = document.getElementById('keywordPanel');
+    const keywordList = document.getElementById('keywordList');
+    const keywordCount = document.getElementById('keywordCount');
+    const editorError = document.getElementById('editorError');
+    let jobId = sessionStorage.getItem('transcriptionJobId');
+    let keywordRows = [];
+    let polling = false;
+
+    function showNotice(message) {
+      notice.textContent = message || '';
+      notice.style.display = message ? 'block' : 'none';
+    }
+
+    async function requestJson(url, options = {}) {
+      const response = await fetch(url, options);
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(payload.error || `Request failed (${response.status})`);
+      return payload;
+    }
+
+    function setProgress(value, phase, status) {
+      const percent = Math.max(0, Math.min(100, Number(value) || 0));
+      progressFill.style.width = `${percent}%`;
+      progressPercent.textContent = `${percent}%`;
+      progressTrack.setAttribute('aria-valuenow', percent);
+      if (phase) phaseLabel.textContent = phase;
+      if (status) statusText.textContent = status;
+    }
+
+    function setStatus(status, phase, progress) {
+      statusDot.className = `status-dot ${status}`;
+      const labels = { created: 'Waiting for audio.', uploaded: 'Audio uploaded and ready.', queued: 'Waiting for the transcription worker.', running: 'Transcription is running.', completed: 'Transcription and keyword analysis completed.', failed: 'Transcription did not complete.' };
+      statusText.textContent = labels[status] || status;
+      if (phase) phaseLabel.textContent = phase;
+      if (progress !== undefined) setProgress(progress, phase, statusText.textContent);
+      const active = status === 'running' || status === 'queued';
+      transcribeButton.disabled = active || status !== 'uploaded';
+      clearButton.disabled = active || !jobId;
+      audioInput.disabled = active;
+      loadUrlButton.disabled = active;
+    }
+
+    function renderMatches(job) {
+      matchList.replaceChildren();
+      const rows = job.keywords || [];
+      matchTotal.textContent = `${job.total_matches || 0} total ${job.total_matches === 1 ? 'match' : 'matches'}`;
+      if (!rows.length) {
+        const empty = document.createElement('div');
+        empty.className = 'empty';
+        empty.textContent = 'No configured keywords matched this transcript.';
+        matchList.append(empty);
+        return;
+      }
+      for (const row of rows) {
+        const item = document.createElement('div');
+        item.className = 'match-row';
+        const name = document.createElement('div');
+        name.className = 'match-name';
+        name.textContent = row.keyword;
+        const count = document.createElement('div');
+        count.className = 'match-count';
+        count.textContent = row.count;
+        const mentions = document.createElement('div');
+        mentions.className = 'match-mentions';
+        const occurrences = row.occurrences || [];
+        mentions.textContent = occurrences.map(occurrence => {
+          const at = occurrence.timestamp == null ? '' : ` · ${formatTime(occurrence.timestamp)}`;
+          const speaker = occurrence.speaker ? ` · ${occurrence.speaker}` : '';
+          return `${occurrence.matched_text}${at}${speaker}`;
+        }).join('  |  ');
+        item.append(name, count, mentions);
+        matchList.append(item);
+      }
+    }
+
+    function formatTime(value) {
+      const seconds = Math.max(0, Math.floor(Number(value) || 0));
+      return `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`;
+    }
+
+    function applyJob(job) {
+      selectedFile.textContent = job.filename || 'Recording';
+      setStatus(job.status, job.phase, job.progress);
+      logs.textContent = (job.logs || []).join('\n') || 'Logs will appear here after transcription starts.';
+      logs.scrollTop = logs.scrollHeight;
+      if (job.error) showNotice(job.error);
+      else showNotice('');
+      if (job.status === 'completed') {
+        transcript.textContent = job.transcript || '';
+        renderMatches(job);
+        results.style.display = 'block';
+      } else if (job.status === 'failed') {
+        results.style.display = 'none';
+      }
+    }
+
+    async function clearCurrentJob(ask = true) {
+      if (!jobId) return;
+      if (ask && !confirm('Delete this audio recording and all transcript and keyword output files from the server?')) return;
+      try {
+        await requestJson(`/api/jobs/${jobId}`, { method: 'DELETE' });
+        sessionStorage.removeItem('transcriptionJobId');
+        jobId = null;
+        audioInput.value = '';
+        audioUrl.value = '';
+        selectedFile.textContent = 'No audio uploaded';
+        results.style.display = 'none';
+        transcript.textContent = '';
+        matchList.replaceChildren();
+        logs.textContent = 'Logs will appear here after transcription starts.';
+        showNotice('');
+        setProgress(0, 'Ready', 'Upload a recording to get started.');
+        statusDot.className = 'status-dot';
+        transcribeButton.disabled = true;
+        clearButton.disabled = true;
+      } catch (error) { showNotice(error.message); }
+    }
+
+    async function uploadFile(file) {
+      if (!file) return;
+      audioUrl.value = '';
+      showNotice('');
+      if (jobId) await clearCurrentJob(false);
+      if (file.size > 512 * 1024 * 1024) {
+        showNotice('This file is larger than the 512 MB upload limit.');
+        return;
+      }
+      setStatus('queued', 'Uploading audio', 0);
+      transcribeButton.disabled = true;
+      try {
+        const created = await requestJson('/api/jobs', { method: 'POST' });
+        jobId = created.id;
+        sessionStorage.setItem('transcriptionJobId', jobId);
+        await requestJson(`/api/jobs/${jobId}/upload`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/octet-stream', 'X-Filename': encodeURIComponent(file.name) },
+          body: file,
+        });
+        selectedFile.textContent = `${file.name} · ${(file.size / (1024 * 1024)).toFixed(1)} MB`;
+        setStatus('uploaded', 'Ready to transcribe', 0);
+        clearButton.disabled = false;
+      } catch (error) {
+        showNotice(error.message);
+        setStatus('failed', 'Upload failed', 0);
+        clearButton.disabled = !jobId;
+      }
+    }
+
+    async function uploadUrl() {
+      const url = audioUrl.value.trim();
+      if (!url) { showNotice('Paste an audio URL first.'); return; }
+      showNotice('');
+      if (jobId) await clearCurrentJob(false);
+      setStatus('queued', 'Downloading audio', 0);
+      loadUrlButton.disabled = true;
+      transcribeButton.disabled = true;
+      try {
+        const created = await requestJson('/api/jobs', { method: 'POST' });
+        jobId = created.id;
+        sessionStorage.setItem('transcriptionJobId', jobId);
+        await requestJson(`/api/jobs/${jobId}/upload-url`, {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ url }),
+        });
+        audioInput.value = '';
+        setStatus('uploaded', 'Ready to transcribe', 0);
+        clearButton.disabled = false;
+      } catch (error) {
+        showNotice(error.message);
+        setStatus('failed', 'URL download failed', 0);
+        clearButton.disabled = !jobId;
+      } finally { loadUrlButton.disabled = false; }
+    }
+
+    async function startTranscription() {
+      if (!jobId) return;
+      showNotice('');
+      results.style.display = 'none';
+      logs.textContent = '';
+      document.getElementById('logsDetails').open = true;
+      try {
+        await requestJson(`/api/jobs/${jobId}/transcribe`, { method: 'POST' });
+        setStatus('queued', 'Queued', 1);
+        pollJob();
+      } catch (error) { showNotice(error.message); }
+    }
+
+    async function pollJob() {
+      if (!jobId || polling) return;
+      polling = true;
+      try {
+        while (jobId) {
+          const currentId = jobId;
+          const job = await requestJson(`/api/jobs/${currentId}`);
+          if (currentId !== jobId) break;
+          applyJob(job);
+          if (!['queued', 'running'].includes(job.status)) break;
+          await new Promise(resolve => setTimeout(resolve, 900));
+        }
+      } catch (error) { showNotice(error.message); }
+      finally { polling = false; }
+    }
+
+    async function loadKeywords() {
+      try {
+        const data = await requestJson('/api/keywords');
+        keywordRows = data.keywords.map(row => ({ keyword: row.keyword, aliases: [...(row.aliases || [])] }));
+        renderKeywordRows();
+      } catch (error) { editorError.textContent = error.message; }
+    }
+
+    function renderKeywordRows() {
+      keywordList.replaceChildren();
+      keywordRows.forEach((row, index) => {
+        const card = document.createElement('div');
+        card.className = 'keyword-item';
+        const nameLabel = document.createElement('label');
+        nameLabel.textContent = 'Keyword';
+        const nameInput = document.createElement('input');
+        nameInput.value = row.keyword;
+        nameInput.placeholder = 'e.g. Digital marketing';
+        nameInput.maxLength = 120;
+        nameInput.addEventListener('input', () => { keywordRows[index].keyword = nameInput.value; });
+        const aliasLabel = document.createElement('label');
+        aliasLabel.textContent = 'Aliases (comma separated)';
+        const aliasInput = document.createElement('input');
+        aliasInput.value = (row.aliases || []).join(', ');
+        aliasInput.placeholder = 'Optional spelling variants';
+        aliasInput.maxLength = 1000;
+        aliasInput.addEventListener('input', () => {
+          keywordRows[index].aliases = aliasInput.value.split(',').map(value => value.trim()).filter(Boolean);
+        });
+        const remove = document.createElement('button');
+        remove.className = 'remove-row';
+        remove.type = 'button';
+        remove.textContent = 'Remove keyword';
+        remove.addEventListener('click', () => { keywordRows.splice(index, 1); renderKeywordRows(); });
+        card.append(nameLabel, nameInput, aliasLabel, aliasInput, remove);
+        keywordList.append(card);
+      });
+      keywordCount.textContent = `${keywordRows.length} ${keywordRows.length === 1 ? 'keyword' : 'keywords'} configured`;
+    }
+
+    document.getElementById('viewKeywords').addEventListener('click', event => {
+      const open = keywordPanel.classList.toggle('open');
+      event.currentTarget.textContent = open ? 'Hide keywords' : 'View keywords';
+      event.currentTarget.setAttribute('aria-expanded', String(open));
+    });
+    document.getElementById('addKeyword').addEventListener('click', () => {
+      keywordRows.push({ keyword: '', aliases: [] });
+      renderKeywordRows();
+      keywordList.lastElementChild?.querySelector('input')?.focus();
+      editorError.textContent = '';
+    });
+    document.getElementById('saveKeywords').addEventListener('click', async () => {
+      editorError.textContent = '';
+      try {
+        const saved = await requestJson('/api/keywords', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ keywords: keywordRows }),
+        });
+        keywordRows = saved.keywords;
+        renderKeywordRows();
+        editorError.style.color = 'var(--green)';
+        editorError.textContent = 'Keyword list saved.';
+      } catch (error) {
+        editorError.style.color = 'var(--red)';
+        editorError.textContent = error.message;
+      }
+    });
+    audioInput.addEventListener('change', () => uploadFile(audioInput.files[0]));
+    loadUrlButton.addEventListener('click', uploadUrl);
+    audioUrl.addEventListener('keydown', event => { if (event.key === 'Enter') uploadUrl(); });
+    dropZone.addEventListener('dragover', event => { event.preventDefault(); dropZone.classList.add('drag'); });
+    dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drag'));
+    dropZone.addEventListener('drop', event => {
+      event.preventDefault(); dropZone.classList.remove('drag');
+      uploadFile(event.dataTransfer.files[0]);
+    });
+    transcribeButton.addEventListener('click', startTranscription);
+    clearButton.addEventListener('click', () => clearCurrentJob(true));
+
+    loadKeywords();
+    if (jobId) {
+      requestJson(`/api/jobs/${jobId}`).then(job => {
+        applyJob(job);
+        if (['queued', 'running'].includes(job.status)) pollJob();
+      }).catch(() => { sessionStorage.removeItem('transcriptionJobId'); jobId = null; });
+    }
+  </script>
+</body>
+</html>

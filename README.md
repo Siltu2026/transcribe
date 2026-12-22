@@ -3,14 +3,58 @@
 Install the base environment with `python -m pip install -r requirements.txt`.
 
 ```bash
-.venv/bin/python transcribe.py test_audio.m4a --language bn
+.venv/bin/python transcribe.py call.m4a --language bn --output-dir output
 ```
 
-This writes `test_audio.txt` and, for Bengali and Hindi, a `_latin.txt` transliteration. English is written directly to the text file. Bengali uses `OmiKhan/bangla-asr-whisper-medium-ct2`; English and Hindi use the multilingual Whisper model. The script transcribes overlapping 10-second windows and keeps each word once by timestamp.
+Generated transcripts and reports go to `output/` by default; `--output-dir` can point elsewhere.
+
+For Bengali (`--language bn`), the default runs Hima-ASR and Kayees Whisper sequentially on the same 10-second chunks. Hima supplies the starting transcript; Kayees supplies a second audio-grounded candidate to the deterministic merger. When a differing Kayees span matches more configured keywords than Hima's candidate, the merger selects Kayees' span; it never inserts text that neither model produced. Hima's CPU int8 model is downloaded automatically to `models/asr/hima-asr-onnx` on first use; later runs can work offline. Its model card lists Apache-2.0 and Gemma-terms components, so review the upstream license before commercial deployment. Kayees (`kayees/whisper-medium-bn-en-cs-faster`) is an int8 CTranslate2 Whisper model trained for Bengali-English code-switching. It requires `suppress_tokens=[]`: its custom tokenizer makes the default suppression ban a space token and collapse English word boundaries. Use `--single-model` to run Kayees alone. Bengali runs write both model transcripts, a comparison report, `_final.txt`, `_final.srt`, and `_quality.json` under `output/`.
+
+## Keyword frequency reports
+
+Every transcript run also analyzes its final transcript and writes `_keyword_summary.txt`, `_keyword_report.json`, and `_keyword_report.csv`. The text summary lists only matched configured keywords and their counts; correction runs show `raw -> corrected` counts. The same summary is printed after transcription. Edit `keyword_config.json` to add, change, or remove canonical keywords and explicit aliases. Bengali spellings count only if listed as aliases. Matching is case-insensitive, respects complete word boundaries, and does not expand plurals unless configured as aliases. The current aliases include spellings seen in the verified sample; they improve that sample's keyword precision/recall, but do not correct the transcript itself.
+
+Analyze an existing TXT or SRT without loading audio or an ASR model:
+
+```bash
+.venv/bin/python keyword_analysis.py test_audio_final.txt
+```
+
+Use `--config path/to/keywords.json` to select another dictionary. Reports include zero-count keywords, speaker counts when labels exist, match timestamps, and `keywords_not_found`.
+
+## Local web frontend
+
+Start the browser interface from the project directory:
+
+```bash
+.venv/bin/python web_app.py
+```
+
+Open `http://127.0.0.1:8000`. The page uploads audio, runs the default Hima + Kayees Bengali workflow with two-speaker diarization, streams progress and logs, then shows the final transcript and matched keywords. Use **View keywords** to add, edit, remove, or configure aliases; changes save to `keyword_config.json`. Each recording and its generated outputs are isolated in `output/web_jobs/`. **Clear recording and outputs** deletes only that job's audio and generated files from the server. The frontend uses Python's standard library and adds no web framework dependency. The server binds to localhost by default.
+
+## Optional local transcript correction
+
+Correction is off by default. It runs after ASR only when `--correct-text` is supplied. The selected first candidate is Qwen3-4B in GGUF format through the optional `llama-cpp-python` runtime. Qwen3-4B is Apache-2.0 licensed; the official Q4_K_M file is approximately 2.5 GB. At 4-bit, allow roughly 3.2–4 GB for weights, context cache, and runtime. The current 4-core, 7.6 GiB system can only run this after ASR has released its model and may still face memory pressure. On the verified 17-segment sample, one full correction request took about 2 minutes 45 seconds on CPU. CPU inference is slow. The model is text-only and is never treated as having heard the audio.
+
+Install the optional runtime and download one model only:
+
+```bash
+.venv/bin/python -m pip install -r requirements-correction-llama.txt
+.venv/bin/hf download Qwen/Qwen3-4B-GGUF Qwen3-4B-Q4_K_M.gguf --local-dir models/correction/qwen3-4b
+.venv/bin/python transcribe.py call.m4a --language bn --correct-text --correction-model-path models/correction/qwen3-4b/Qwen3-4B-Q4_K_M.gguf
+```
+
+The JSON correction report preserves segment IDs, original/corrected text, literal substitutions, reason and uncertainty. Corrections that fail parsing/validation preserve raw wording. Confirmed edits must be exact, non-expanding substitutions supported by text; script changes need an explicit context-term alias. Uncertain suggestions stay outside confirmed keyword counts. `context_terms.json` supplies terminology to the correction prompt, but does not force insertions or control keyword counts. Raw/corrected keyword reports include occurrence segment IDs and exact-or-alias match type; uncertain possible matches are separate.
+
+To correct a saved transcript without ASR, run `.venv/bin/python transcript_correction.py call_raw.txt --model models/correction/qwen3-4b/Qwen3-4B-Q4_K_M.gguf`. It creates `call_corrected.txt`, `call_correction.json`, and raw/corrected keyword reports; pass `--srt call_raw.srt` to preserve SRT intervals when rewriting subtitles. The benchmark command is `benchmark_transcripts.py --raw call_raw.txt --corrected call_corrected.txt --reference verified.txt`.
+
+`output/benchmarks/correction_benchmark_report.json` records the current benchmark against `test_audio_reference.txt`. The primary ASR transcript scored 55.12% WER and 33.45% CER. The updated Qwen prompt proposed one unsupported spelling change and failed validation on three repeated-source cases; the stricter phonetic check rejects that proposal, leaving the final text unchanged. This did not improve WER, CER, or keyword precision/recall. Directly applying Bengali GEC mT5 to the mixed transcript damaged the output substantially, so it is not selected for the primary code-switching workflow. Correction remains optional and should be reviewed against the spoken audio.
+
+Gemma 3 4B Instruct was also loaded sequentially as a Q4_K_M GGUF (about 2.49 GB). It completed the same 17-segment CPU sample without changing any segments, so it did not improve WER, CER, or keyword recall. The model card uses Google's Gemma Terms of Use, not Apache-2.0; review the [Gemma terms](https://ai.google.dev/gemma/terms) before use. Detailed measurements are in `test_audio_correction_model_comparison.json`.
 
 ## Speaker labels
 
-Speaker labeling uses the same `sherpa-onnx` CPU runtime as Model B. Install the optional dependency set:
+Speaker labeling uses `sherpa-onnx` as a separate optional stage. Install the optional dependency set:
 
 ```bash
 .venv/bin/python -m pip install -r requirements-speakers.txt
@@ -25,16 +69,18 @@ Speaker labeling uses the same `sherpa-onnx` CPU runtime as Model B. Install the
 
 `--bengali-model PATH_OR_HF_ID` accepts another CTranslate2 Whisper model. A model trained on your own Kolkata call recordings is the best path to reliable accent adaptation; this project does not include one. Keep a small, manually corrected sample set to compare candidate models before changing the default.
 
-## Two-model Bengali pipeline
+## Combined Bengali ASR
 
-The existing single-model command remains available. For sequential Model A + Model B processing:
+The standard Bengali command runs both recognizers and merges their candidates without a text-only model:
 
 ```bash
-.venv/bin/python -m pip install -r requirements-two-model.txt
-.venv/bin/python transcribe.py test_audio.m4a --language bn --two-model
+.venv/bin/python -m pip install -r requirements.txt
+.venv/bin/python transcribe.py call.m4a --language bn --output-dir output
 ```
 
-Model B now uses the public [Bengali IndicConformer int8 ONNX export](https://huggingface.co/parismitaglobalsolutions/indicconformer-sherpa-onnx). It needs no account or token. The script downloads only `bn/model.int8.onnx` and the shared `tokens.txt` on first use, then runs the repository's documented `sherpa-onnx` CPU API. You can pass a local directory containing those two files with `--model-b PATH` to run offline. The ONNX export is a community conversion of AI4Bharat's Bengali IndicConformer CTC model. Its accuracy on this specific Kolkata recording has not been measured here.
+The merge uses only words proposed by Hima or Kayees. It does not call Qwen or another text corrector. On the verified sample using aligned 10-second chunks, Hima alone scored 31.71% WER / 21.62% CER, Kayees alone scored 55.12% / 33.45%, and the combined output scored 33.66% / 22.42%. Configured-keyword precision and recall were both 100% for this sample. The merge trades about 2 WER points against Hima alone for full keyword recall; this is a one-call measurement.
+
+To use only Kayees Whisper, add `--single-model`. `--two-model` remains accepted as an explicit compatibility alias for the combined path.
 
 For voice labels in the automatically merged transcript, install `requirements-speakers.txt` and add `--speakers 2` (or `--speakers 0` to estimate the count):
 
@@ -43,16 +89,17 @@ For voice labels in the automatically merged transcript, install `requirements-s
 .venv/bin/python transcribe.py test_audio.m4a --language bn --two-model --speakers 2
 ```
 
-The pipeline runs the models sequentially, freeing Model A before loading Model B. Speaker detection runs after both ASR passes. It writes:
+The pipeline runs the models sequentially and releases each model before loading the next. Speaker detection runs after both ASR passes. It writes:
 
-- `test_audio_model_a.txt`: complete Model A transcript
-- `test_audio_model_b.txt`: complete Model B transcript when available
+- `test_audio_model_a.txt`: Hima transcript (or Kayees if Hima is unavailable)
+- `test_audio_model_b.txt`: Kayees transcript when available
 - `test_audio_comparison.json`: aligned agreement and disagreement spans, choices, reasons, and model-specific scores
 - `test_audio_context_correction.json`: correction-model suggestions, contexts, and candidate-bound choices
 - `test_audio_final.txt`: automatically merged Bengali transcript
+- `test_audio_final.srt`: merged transcript with approximate subtitle times
 - `test_audio_quality.json`: run status and quality summary
 
-The final transcript is always generated automatically after Model A completes. If Model B cannot load, the final file uses Model A and the quality report marks all spans low confidence. If speaker detection cannot load, the final transcript remains available without labels and the quality report records the speaker error. This is a degraded run, not a verified two-model result. The merge does not compare scores across model architectures. It favors agreement; disagreements with an obvious omission, repeated words, or malformed text are resolved by those rules. Ambiguous differences default to Model A and are marked low confidence. Neither model is specifically validated on Kolkata phone calls here.
+The final transcript is generated automatically after both audio passes. If either model cannot load, the final file uses the available model and the quality report marks the fallback. The optional text correction stage compares candidates from both models but cannot verify speech without audio.
 
 ## Context correction and benchmarking
 
@@ -63,18 +110,18 @@ If both ASR transcript files already exist, rerun only the Bengali correction an
 .venv/bin/python transcribe.py test_audio.m4a --language bn --rerun-correction --speakers 2
 ```
 
-This reads `test_audio_model_a.txt` and `test_audio_model_b.txt`, sends both versions of each timed segment with neighboring context to the open [Qwen3-0.6B](https://huggingface.co/Qwen/Qwen3-0.6B) instruction model, and writes its direct correction to `test_audio_final.txt` and `test_audio_final.srt`. The SRT file has timestamps and, with `--speakers 2`, speaker labels. The prompt asks the model to keep Bengali words in Bengali script and spoken English terms in English letters. The model downloads on first use; no login is required. Neither ASR model is loaded. Use `--text-model` to select another compatible local or Hugging Face instruction model. The output is not audio-verified, so check uncertain names and words before relying on it.
+This reads `test_audio_model_a.txt` and `test_audio_model_b.txt` and uses the same candidate-bound mT5 correction as `--two-model`. It only selects words present in an ASR transcript. Neither ASR model is loaded. The output is not audio-verified, so check uncertain names and words before relying on it.
 
-Final Bengali transcripts also convert a small set of recognizable spoken English terms (such as `course`, `office`, and `Data Analytics`) to English letters. This formatting cannot identify every English word from phonetic Bengali ASR text; it does not repair missing or misheard words. The saved Model A and Model B files keep their original text for comparison.
+The combined primary workflow preserves the separate raw output from both audio recognizers. The correction tools remain optional experiments on saved transcripts; text-only correction cannot verify words against audio.
 
-The two-model command now runs a third stage using the smaller `manavdhamecha77/GEC-mT5-Small-Bangla` model by default. Install its optional dependencies first:
+An optional third stage can use the smaller `manavdhamecha77/GEC-mT5-Small-Bangla` model. It is off by default. Install its optional dependencies first:
 
 ```bash
 .venv/bin/python -m pip install -r requirements-correction.txt
 .venv/bin/python transcribe.py test_audio.m4a --language bn --two-model --speakers 2
 ```
 
-Use `--correction-model mbart` to try `asif00/mbart_bn_error_correction`, or `--correction-model none` to disable the third stage. Only one correction model loads after both ASR models have been released. The project currently uses the ungated Bengali IndicConformer as Model B; it no longer uses gated SraVaani.
+Use `--correction-model mt5` to enable mT5, `--correction-model mbart` to try `asif00/mbart_bn_error_correction`, or `--correction-model none` to keep correction disabled. Only one correction model loads after both ASR models have been released.
 
 The correction stage gives each model the full available sentence and its adjacent sentences from **both** ASR candidate transcripts. If ASR omits punctuation for a long stretch, it uses the full neighboring 10-second phrases and records those contexts. Inputs longer than 512 tokenizer tokens are skipped rather than truncated. Its generated text is logged to `test_audio_context_correction.json`, but only wording already present in Model A or Model B may enter the final transcript. Agreed spans stay unchanged. A correction-model choice remains low confidence because text alone cannot establish what was spoken. Speaker labels are applied after correction.
 

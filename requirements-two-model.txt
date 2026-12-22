@@ -1,3 +1,2 @@
 -r requirements.txt
-sherpa-onnx
-huggingface_hub
+-r requirements.txt
