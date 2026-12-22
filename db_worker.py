@@ -108,24 +108,23 @@ def process_pending(limit=20, speakers=2):
         if not keywords:
             raise RuntimeError("No phone_call_keywords value found in settings")
         with connection.cursor() as cursor:
-            cursor.execute(PENDING_SQL.replace("LIMIT 20", "LIMIT %s"), (int(limit),))
+            # Lock the selected rows until the whole batch is claimed, so
+            # concurrent workers cannot select the same recordings.
+            cursor.execute(PENDING_SQL.replace("LIMIT 20", "LIMIT %s") + " FOR UPDATE",
+                           (int(limit),))
             rows = cursor.fetchall()
+            if rows:
+                placeholders = ", ".join(["%s"] * len(rows))
+                cursor.execute(
+                    "UPDATE message_boards SET audio_transcript_process_status=2 "
+                    f"WHERE id IN ({placeholders}) AND audio_transcript_process_status IS NULL",
+                    tuple(row["id"] for row in rows),
+                )
+                if cursor.rowcount != len(rows):
+                    raise RuntimeError("Could not claim every selected recording")
+        connection.commit()
         for row in rows:
             try:
-                # Claim this row before downloading audio so another cron
-                # invocation will not start the same recording concurrently.
-                with connection.cursor() as cursor:
-                    cursor.execute(
-                        "UPDATE message_boards SET audio_transcript_process_status=2 "
-                        "WHERE id=%s AND audio_keywords_total_count IS NULL "
-                        "AND audio_transcript_process_status IS NULL",
-                        (row["id"],),
-                    )
-                    claimed = cursor.rowcount == 1
-                connection.commit()
-                if not claimed:
-                    print(f"Skipped message_boards.id={row['id']} (already claimed)", flush=True)
-                    continue
                 transcript, keyword_summary, total = process_row(row, keywords, speakers)
                 with connection.cursor() as cursor:
                     cursor.execute(
@@ -139,14 +138,7 @@ def process_pending(limit=20, speakers=2):
                 print(f"Processed message_boards.id={row['id']} ({total} keyword matches)", flush=True)
             except Exception as error:
                 connection.rollback()
-                # Mark failed jobs pending again so a later cron run can retry.
-                with connection.cursor() as cursor:
-                    cursor.execute(
-                        "UPDATE message_boards SET audio_transcript_process_status=NULL "
-                        "WHERE id=%s AND audio_transcript_process_status=2",
-                        (row["id"],),
-                    )
-                connection.commit()
+                # Keep status 2 so an unavailable URL is not fetched again.
                 print(f"Failed message_boards.id={row['id']}: {type(error).__name__}: {error}",
                       file=sys.stderr, flush=True)
     finally:
