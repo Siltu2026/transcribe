@@ -9,15 +9,29 @@ BUILD_ROOT="${MOSS_BUILD_ROOT:-/tmp/moss-transcribe.cpp}"
 MODEL_DIR="${ROOT}/models/moss"
 REPO_URL="https://github.com/mudler/moss-transcribe.cpp.git"
 
-for command_name in git cmake; do
+for command_name in git; do
     if ! command -v "${command_name}" >/dev/null 2>&1; then
-        echo "Missing '${command_name}'. Install git, cmake, and a C++ compiler first." >&2
+        echo "Missing '${command_name}'. Install it or ask the hosting provider to enable it." >&2
         exit 1
     fi
 done
 
 if [[ ! -x "${ROOT}/.venv/bin/python" ]]; then
     echo "Missing ${ROOT}/.venv/bin/python. Create the virtual environment and install requirements.txt first." >&2
+    exit 1
+fi
+
+if [[ -x "${ROOT}/.venv/bin/cmake" ]]; then
+    CMAKE_BIN="${ROOT}/.venv/bin/cmake"
+elif command -v cmake >/dev/null 2>&1; then
+    CMAKE_BIN="$(command -v cmake)"
+else
+    echo "Missing CMake. Install it in the venv with: .venv/bin/python -m pip install cmake" >&2
+    exit 1
+fi
+
+if ! command -v c++ >/dev/null 2>&1 && ! command -v g++ >/dev/null 2>&1; then
+    echo "Missing a C++ compiler (c++ or g++). A venv cannot provide one; ask the host or build MOSS elsewhere." >&2
     exit 1
 fi
 
@@ -29,8 +43,8 @@ else
     git -C "${BUILD_ROOT}" submodule update --init --recursive
 fi
 
-cmake -S "${BUILD_ROOT}" -B "${BUILD_ROOT}/build" -DMT_BUILD_TESTS=OFF
-cmake --build "${BUILD_ROOT}/build" -j"$(nproc 2>/dev/null || echo 2)"
+"${CMAKE_BIN}" -S "${BUILD_ROOT}" -B "${BUILD_ROOT}/build" -DMT_BUILD_TESTS=OFF
+"${CMAKE_BIN}" --build "${BUILD_ROOT}/build" -j"$(nproc 2>/dev/null || echo 2)"
 
 mkdir -p "${MODEL_DIR}"
 install -m 0755 "${BUILD_ROOT}/build/moss-transcribe" "${MODEL_DIR}/moss-transcribe"
