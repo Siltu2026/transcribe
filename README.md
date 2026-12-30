@@ -56,6 +56,17 @@ Gemma 3 4B Instruct was also loaded sequentially as a Q4_K_M GGUF (about 2.49 GB
 
 Speaker labeling uses MOSS by default and runs as a separate stage after ASR. The Bengali workflow still runs the Hima + Kayees comparison and merge; MOSS only supplies the timestamped speaker turns. MOSS runtime/model files are stored under `models/moss/`.
 
+After pulling the repository on a new server, install the native runtime and model with:
+
+```bash
+sudo apt update
+sudo apt install -y git cmake build-essential ffmpeg
+.venv/bin/python -m pip install -r requirements.txt
+bash scripts/install_moss.sh
+```
+
+The installer builds the runtime in `/tmp/moss-transcribe.cpp`, copies the executable to `models/moss/`, and downloads the public Q5_K model there. These native/model files are intentionally not tracked by Git; run the installer once on each server.
+
 ```bash
 .venv/bin/python -m pip install -r requirements-speakers.txt
 .venv/bin/python transcribe.py test_audio.m4a --language bn --speakers 2

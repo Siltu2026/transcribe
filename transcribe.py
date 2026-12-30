@@ -36,8 +36,20 @@ def speaker_at(time, turns):
     active = [turn for turn in turns if turn[0] <= time < turn[1]]
     if active:
         return min(active, key=lambda turn: turn[1] - turn[0])[2]
+    # ASR word midpoints often land a fraction late at a turn boundary. If a
+    # word falls in the short gap immediately before a new turn, keep it with
+    # the preceding speaker; this avoids moving the last word of a sentence
+    # (for example, an English keyword) onto the reply that follows it.
+    ordered = sorted(turns, key=lambda turn: turn[0])
+    for previous, following in zip(ordered, ordered[1:]):
+        if previous[1] <= time < following[0] and time - previous[1] <= 0.75:
+            return previous[2]
     nearest = min(turns, key=lambda turn: min(abs(time - turn[0]), abs(time - turn[1])))
-    return nearest[2] if min(abs(time - nearest[0]), abs(time - nearest[1])) <= 0.75 else "Unknown"
+    # Word timestamps can drift slightly outside a diarizer turn, especially
+    # around short replies and end-of-call audio. Keep those words attached to
+    # the nearest detected voice instead of emitting an unusable Unknown label.
+    # A larger gap still remains Unknown when the diarizer omitted a real turn.
+    return nearest[2] if min(abs(time - nearest[0]), abs(time - nearest[1])) <= 1.5 else "Unknown"
 
 
 def transcribe_audio(audio_path, language=None, model_size="small", vad=True,

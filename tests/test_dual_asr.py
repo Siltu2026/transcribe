@@ -74,6 +74,14 @@ class MergeTests(unittest.TestCase):
         self.assertEqual([line["text"] for line in lines],
                          ["Person 1: হ্যালো আমি", "Person 2: বলছি"])
 
+    def test_short_gap_uses_nearest_speaker_instead_of_unknown(self):
+        turns = [(0.0, 10.0, "Person 1"), (12.0, 14.0, "Person 2")]
+        self.assertEqual(dual_asr.speaker_at(11.2, turns), "Person 2")
+
+    def test_boundary_gap_keeps_last_word_with_previous_speaker(self):
+        turns = [(0.0, 12.7, "Person 1"), (13.4, 20.0, "Person 2")]
+        self.assertEqual(dual_asr.speaker_at(13.0, turns), "Person 1")
+
     def test_adjacent_same_speaker_turns_are_joined(self):
         lines = dual_asr.merge_adjacent_speaker_lines([
             {"start": 6.0, "text": "Person 2: আমি বলছি"},
