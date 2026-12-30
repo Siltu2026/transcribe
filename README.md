@@ -30,7 +30,7 @@ Start the browser interface from the project directory:
 .venv/bin/python web_app.py
 ```
 
-Open `http://127.0.0.1:8000`. The page uploads audio, runs the default Hima + Kayees Bengali workflow with two-speaker diarization, streams progress and logs, then shows the final transcript and matched keywords. Use **View keywords** to add, edit, remove, or configure aliases; changes save to `keyword_config.json`. Each recording and its generated outputs are isolated in `output/web_jobs/`. **Clear recording and outputs** deletes only that job's audio and generated files from the server. The frontend uses Python's standard library and adds no web framework dependency. The server binds to localhost by default.
+Open `http://127.0.0.1:8000`. The page uploads audio, runs the Hima + Kayees Bengali comparison and merge workflow with MOSS speaker turns, streams progress and logs, then shows the final transcript and matched keywords. Use **View keywords** to add, edit, remove, or configure aliases; changes save to `keyword_config.json`. Each recording and its generated outputs are isolated in `output/web_jobs/`. **Clear recording and outputs** deletes only that job's audio and generated files from the server. The frontend uses Python's standard library and adds no web framework dependency. The server binds to localhost by default.
 
 ## Optional local transcript correction
 
@@ -54,14 +54,29 @@ Gemma 3 4B Instruct was also loaded sequentially as a Q4_K_M GGUF (about 2.49 GB
 
 ## Speaker labels
 
-Speaker labeling uses `sherpa-onnx` as a separate optional stage. Install the optional dependency set:
+Speaker labeling uses MOSS by default and runs as a separate stage after ASR. The Bengali workflow still runs the Hima + Kayees comparison and merge; MOSS only supplies the timestamped speaker turns. MOSS runtime/model files are stored under `models/moss/`.
 
 ```bash
 .venv/bin/python -m pip install -r requirements-speakers.txt
 .venv/bin/python transcribe.py test_audio.m4a --language bn --speakers 2
 ```
 
-`--speakers 2` uses a known two-person count. `--speakers 0` estimates the count. Lines are labeled `Person 1`, `Person 2`, in first-appearance order. These are voice clusters, not identities. The speaker models are downloaded from public sherpa-onnx GitHub releases on first use and stored under `models/speaker_diarization/`. No account is needed. The output cannot reliably separate overlapping voices; inspect labels on phone calls.
+`--speakers 2` uses a known two-person count. `--speakers 0` estimates the count. Lines are labeled `Person 1`, `Person 2`, in first-appearance order. These are voice clusters, not identities. MOSS accepts uploaded audio after conversion to 16 kHz mono WAV. The output cannot reliably separate overlapping voices; inspect labels on phone calls.
+
+The database worker also defaults to MOSS:
+
+```bash
+.venv/bin/python db_worker.py --limit 1
+```
+
+To use the retained sherpa-onnx backend instead, select it explicitly with `--diarizer sherpa`:
+
+```bash
+.venv/bin/python transcribe.py test_audio.m4a --language bn --speakers 2 --diarizer sherpa
+.venv/bin/python db_worker.py --limit 1 --diarizer sherpa
+```
+
+Sherpa models are stored under `models/speaker_diarization/`; install its optional dependencies with `requirements-speakers.txt` if they are not already installed.
 
 ## Names and terminology
 

@@ -22,7 +22,10 @@ def load_model(name):
     return WhisperModel(name, device=device, compute_type=compute_type, cpu_threads=4)
 
 
-def find_speakers(audio, count):
+def find_speakers(audio, count, audio_path=None, diarizer="moss"):
+    if diarizer == "moss":
+        from moss_backend import diarize
+        return diarize(audio, audio_path, count)
     from speaker_backend import diarize
     return diarize(audio, count)
 
@@ -40,7 +43,7 @@ def speaker_at(time, turns):
 def transcribe_audio(audio_path, language=None, model_size="small", vad=True,
                      beam_size=5, speakers=None, terms_file=None,
                      bengali_model=BENGALI_MODEL, chunk_seconds=10,
-                     correction_model_path=None, output_dir=None):
+                     correction_model_path=None, output_dir=None, diarizer="moss"):
     audio_path = Path(audio_path)
     if not audio_path.is_file():
         raise ValueError(f"Audio file not found: {audio_path}")
@@ -60,7 +63,7 @@ def transcribe_audio(audio_path, language=None, model_size="small", vad=True,
             raise ValueError("The terms file is empty")
 
     audio = decode_audio(str(audio_path))
-    turns = find_speakers(audio, speakers) if speakers is not None else []
+    turns = find_speakers(audio, speakers, audio_path, diarizer) if speakers is not None else []
     multilingual_model = None
     if language != "bn":
         print(f"Loading multilingual Whisper model: {model_size}", flush=True)
@@ -268,6 +271,8 @@ if __name__ == "__main__":
                         help="Optional candidate-bound Bengali text corrector for a combined run")
     parser.add_argument("--hima-model-path", default="models/asr/hima-asr-onnx",
                         help="Local Hima-ASR ONNX model directory (downloaded automatically if missing)")
+    parser.add_argument("--diarizer", choices=["moss", "sherpa"], default="moss",
+                        help="Speaker backend for Bengali transcription (default: moss)")
     parser.add_argument("--model-b", default=None, help=argparse.SUPPRESS)
     args = parser.parse_args()
     try:
@@ -289,13 +294,14 @@ if __name__ == "__main__":
                 from dual_asr import run_pipeline
                 run_pipeline(args.audio, args.bengali_model, args.model_b or args.hima_model_path,
                              args.beam_size, not args.no_vad, args.speakers,
-                             args.correction_model or "none", output_dir=args.output_dir)
+                             args.correction_model or "none", output_dir=args.output_dir,
+                             diarizer=args.diarizer)
         else:
             transcribe_audio(args.audio, args.language, args.model, not args.no_vad,
                              args.beam_size, args.speakers, args.terms_file,
                              args.bengali_model, args.chunk_seconds,
                              correction_model_path=args.correction_model_path if args.correct_text else None,
-                             output_dir=args.output_dir)
+                             output_dir=args.output_dir, diarizer=args.diarizer)
     except (ValueError, RuntimeError, OSError) as error:
         print(f"Transcription failed: {error}", file=sys.stderr)
         sys.exit(1)

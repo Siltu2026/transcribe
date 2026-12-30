@@ -59,20 +59,32 @@ def ensure_models(directory=MODEL_DIR):
     return segmentation, embedding
 
 
-def diarize(audio, count, directory=MODEL_DIR):
+def diarize(audio, count, directory=MODEL_DIR, *, min_duration_on=0.2,
+            min_duration_off=0.3, window_shift_ratio=0.1):
+    """Label speakers, retaining responses of at least 200 ms by default.
+
+    Duration controls are in seconds. Use 0.3/0.5 to reproduce the previous
+    filtering and gap merging settings.
+    """
+    if not np.isfinite(min_duration_on) or min_duration_on < 0:
+        raise ValueError("min_duration_on must be finite and nonnegative")
+    if not np.isfinite(min_duration_off) or min_duration_off < 0:
+        raise ValueError("min_duration_off must be finite and nonnegative")
+    if not np.isfinite(window_shift_ratio) or not 0 < window_shift_ratio <= 1:
+        raise ValueError("window_shift_ratio must be finite and in (0, 1]")
     segmentation, embedding = ensure_models(directory)
     config = sherpa_onnx.OfflineSpeakerDiarizationConfig(
         segmentation=sherpa_onnx.OfflineSpeakerSegmentationModelConfig(
             pyannote=sherpa_onnx.OfflineSpeakerSegmentationPyannoteModelConfig(
-                model=str(segmentation), window_shift_ratio=0.1,
+                model=str(segmentation), window_shift_ratio=window_shift_ratio,
             ),
         ),
         embedding=sherpa_onnx.SpeakerEmbeddingExtractorConfig(model=str(embedding)),
         clustering=sherpa_onnx.FastClusteringConfig(
             num_clusters=count if count else -1, threshold=0.5,
         ),
-        min_duration_on=0.3,
-        min_duration_off=0.5,
+        min_duration_on=min_duration_on,
+        min_duration_off=min_duration_off,
     )
     if not config.validate():
         raise RuntimeError("Speaker model files could not be loaded")

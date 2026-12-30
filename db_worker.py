@@ -70,7 +70,7 @@ def _find_final(directory, stem):
     raise RuntimeError(f"Transcription did not produce {path.name}")
 
 
-def process_row(row, keywords, speakers=2):
+def process_row(row, keywords, speakers=2, diarizer="moss"):
     recording_url = row["phone_call_recording_url"]
     # Keep all downloaded audio and ASR-generated files outside the project.
     # TemporaryDirectory removes them on success, failure, or interruption.
@@ -83,7 +83,8 @@ def process_row(row, keywords, speakers=2):
         input_path = folder / f"{safe_stem}{audio_path.suffix.lower()}"
         audio_path.rename(input_path)
         command = [sys.executable, str(ROOT / "transcribe.py"), str(input_path),
-                   "--language", "bn", "--speakers", str(speakers), "--output-dir", str(folder)]
+                   "--language", "bn", "--speakers", str(speakers),
+                   "--diarizer", diarizer, "--output-dir", str(folder)]
         completed = subprocess.run(command, cwd=ROOT, check=False)
         if completed.returncode:
             raise RuntimeError(f"transcribe.py exited with status {completed.returncode}")
@@ -100,7 +101,7 @@ def process_row(row, keywords, speakers=2):
         return transcript_text, keyword_summary, report["total_matches"]
 
 
-def process_pending(limit=20, speakers=2):
+def process_pending(limit=20, speakers=2, diarizer="moss"):
     connection = connect()
     processed = 0
     try:
@@ -126,7 +127,7 @@ def process_pending(limit=20, speakers=2):
                 if not claimed:
                     print(f"Skipped message_boards.id={row['id']} (already claimed)", flush=True)
                     continue
-                transcript, keyword_summary, total = process_row(row, keywords, speakers)
+                transcript, keyword_summary, total = process_row(row, keywords, speakers, diarizer)
                 with connection.cursor() as cursor:
                     cursor.execute(
                         "UPDATE message_boards SET audio_transcript_text=%s, "
@@ -160,7 +161,9 @@ if __name__ == "__main__":
     parser.add_argument("--limit", type=int, default=20)
     parser.add_argument("--speakers", type=int, default=2,
                         help="Expected speaker count (default: 2; use 0 for automatic detection)")
+    parser.add_argument("--diarizer", choices=["moss", "sherpa"], default="moss",
+                        help="Speaker backend (default: moss)")
     args = parser.parse_args()
     if args.speakers < 0:
         parser.error("--speakers cannot be negative")
-    raise SystemExit(process_pending(max(1, min(args.limit, 20)), args.speakers))
+    raise SystemExit(process_pending(max(1, min(args.limit, 20)), args.speakers, args.diarizer))

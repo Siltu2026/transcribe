@@ -320,7 +320,7 @@ def read_lines(path):
 
 
 def run_pipeline(audio_path, model_a=BENGALI_MODEL, model_b=HIMA_MODEL_PATH, beam_size=5, vad=True,
-                 speakers=None, correction_model="mt5", output_dir=None):
+                 speakers=None, correction_model="mt5", output_dir=None, diarizer="moss"):
     audio_path = Path(audio_path)
     if not audio_path.is_file():
         raise ValueError(f"Audio file not found: {audio_path}")
@@ -366,7 +366,7 @@ def run_pipeline(audio_path, model_a=BENGALI_MODEL, model_b=HIMA_MODEL_PATH, bea
     write_lines(paths["model_b"], secondary_chunks)
     return finish_pipeline(audio, audio_path, primary_chunks, secondary_chunks,
                            primary_model, secondary_model, secondary_error,
-                           speakers, correction_model, output_dir)
+                           speakers, correction_model, output_dir, diarizer)
 
 
 def rerun_correction(audio_path, correction_model="llm", speakers=None, text_model=None,
@@ -398,7 +398,7 @@ def rerun_correction(audio_path, correction_model="llm", speakers=None, text_mod
         speaker_error = None
         if speakers is not None:
             try:
-                turns = find_speakers(audio, speakers)
+                turns = find_speakers(audio, speakers, audio_path, "moss")
                 if not turns:
                     raise RuntimeError("Speaker detector found no voice turns")
                 labeled = [line for index, (final_chunk, a_chunk) in enumerate(zip(final_chunks, a_chunks))
@@ -441,7 +441,7 @@ def rerun_correction(audio_path, correction_model="llm", speakers=None, text_mod
 
 
 def finish_pipeline(audio, audio_path, a_chunks, b_chunks, model_a, model_b,
-                    b_error, speakers, correction_model, output_dir=None):
+                    b_error, speakers, correction_model, output_dir=None, diarizer="moss"):
     audio_path = Path(audio_path)
     output_dir = Path(output_dir) if output_dir else audio_path.parent
     output_dir.mkdir(parents=True, exist_ok=True)
@@ -486,7 +486,7 @@ def finish_pipeline(audio, audio_path, a_chunks, b_chunks, model_a, model_b,
     speaker_error = None
     if speakers is not None:
         try:
-            turns = find_speakers(audio, speakers)
+            turns = find_speakers(audio, speakers, audio_path, diarizer)
             if not turns:
                 raise RuntimeError("Speaker detector found no voice turns")
             labeled = [line for index, (final_chunk, a_chunk) in enumerate(zip(final_chunks, a_chunks))

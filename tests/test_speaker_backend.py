@@ -39,10 +39,30 @@ class SpeakerBackendTests(unittest.TestCase):
                       SimpleNamespace(start=1.0, end=2.0, speaker=7)]
             detector = SimpleNamespace(sample_rate=16000,
                                        process=lambda audio: SimpleNamespace(sort_by_start_time=lambda: result))
-            with patch.object(speaker_backend.sherpa_onnx, 'OfflineSpeakerDiarizationConfig', return_value=config), \
+            with patch.object(speaker_backend.sherpa_onnx, 'OfflineSpeakerDiarizationConfig', return_value=config) as make_config, \
                  patch.object(speaker_backend.sherpa_onnx, 'OfflineSpeakerDiarization', return_value=detector):
                 turns = speaker_backend.diarize(np.zeros(32000, dtype=np.float32), 2, directory)
+                self.assertEqual(make_config.call_args.kwargs['min_duration_on'], 0.2)
+                self.assertEqual(make_config.call_args.kwargs['min_duration_off'], 0.3)
+                self.assertAlmostEqual(make_config.call_args.kwargs['segmentation'].pyannote.window_shift_ratio, 0.1)
+                speaker_backend.diarize(np.zeros(32000, dtype=np.float32), 2, directory,
+                                        min_duration_on=0.3, min_duration_off=0.5,
+                                        window_shift_ratio=0.05)
+                self.assertEqual(make_config.call_args.kwargs['min_duration_on'], 0.3)
+                self.assertEqual(make_config.call_args.kwargs['min_duration_off'], 0.5)
+                self.assertAlmostEqual(make_config.call_args.kwargs['segmentation'].pyannote.window_shift_ratio, 0.05)
             self.assertEqual(turns, [(0.0, 1.0, 'Person 1'), (1.0, 2.0, 'Person 2')])
+
+    def test_invalid_durations_fail_before_model_download(self):
+        with patch.object(speaker_backend, 'ensure_models') as ensure:
+            for value in (-0.1, float('nan'), float('inf')):
+                for parameter in ('min_duration_on', 'min_duration_off'):
+                    with self.subTest(value=value, parameter=parameter), self.assertRaises(ValueError):
+                        speaker_backend.diarize(np.zeros(16000), 2, **{parameter: value})
+            for value in (0, -0.1, 1.1, float('nan')):
+                with self.subTest(value=value, parameter='window_shift_ratio'), self.assertRaises(ValueError):
+                    speaker_backend.diarize(np.zeros(16000), 2, window_shift_ratio=value)
+            ensure.assert_not_called()
 
 
 if __name__ == '__main__':
