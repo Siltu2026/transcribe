@@ -1,8 +1,10 @@
 """MOSS-only speaker turn extraction for the existing two-ASR pipeline."""
 
 import json
+import os
 import subprocess
 import tempfile
+import time
 from pathlib import Path
 
 import numpy as np
@@ -18,6 +20,10 @@ def diarize(audio, audio_path, count=None):
     if not MOSS_BINARY.is_file() or not MOSS_MODEL.is_file():
         raise FileNotFoundError("MOSS runtime or model is missing under models/moss")
     samples = np.asarray(audio, dtype=np.float32)
+    duration = len(samples) / 16000
+    threads = os.environ.get("MTD_THREADS", "auto")
+    print(f"MOSS: labeling {duration:.1f}s of audio (threads: {threads})", flush=True)
+    started = time.monotonic()
     with tempfile.TemporaryDirectory(prefix="moss-diarization-") as directory:
         wav_path = Path(directory) / "input.wav"
         sf.write(wav_path, samples, 16000, subtype="PCM_16")
@@ -25,6 +31,7 @@ def diarize(audio, audio_path, count=None):
             [str(MOSS_BINARY), "transcribe", str(MOSS_MODEL), str(wav_path), "--format", "json"],
             cwd=ROOT, capture_output=True, text=True, check=False,
         )
+    print(f"MOSS: finished in {time.monotonic() - started:.1f}s", flush=True)
     if completed.returncode:
         details = completed.stderr.strip() or "MOSS did not write an error message to stderr"
         raise RuntimeError(f"MOSS failed ({completed.returncode}): {details}")
