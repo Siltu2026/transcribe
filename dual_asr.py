@@ -5,6 +5,7 @@ import importlib.util
 import json
 import re
 import sys
+import time
 import unicodedata
 from functools import lru_cache
 from difflib import SequenceMatcher
@@ -334,21 +335,25 @@ def run_pipeline(audio_path, model_a=BENGALI_MODEL, model_b=HIMA_MODEL_PATH, bea
         "final": "_final.txt", "srt": "_final.srt", "quality": "_quality.json",
     }.items()}
     hima_error = None
+    started = time.monotonic()
     try:
         a_chunks = run_model_b(audio, model_b)
     except Exception as error:
         hima_error = f"{type(error).__name__}: {error}"
         a_chunks = []
         print(f"Hima-ASR unavailable: {hima_error}", flush=True)
+    print(f"Hima-ASR: finished in {time.monotonic() - started:.1f}s", flush=True)
     gc.collect()
 
     kayees_error = None
+    started = time.monotonic()
     try:
         b_chunks = run_model_a(audio, model_a, beam_size, vad)
     except Exception as error:
         kayees_error = f"{type(error).__name__}: {error}"
         b_chunks = []
         print(f"Kayees-ASR unavailable: {kayees_error}", flush=True)
+    print(f"Kayees-ASR: finished in {time.monotonic() - started:.1f}s", flush=True)
     gc.collect()
 
     # Hima is the default transcript candidate because it scored better on the

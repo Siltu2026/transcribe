@@ -14,11 +14,29 @@ from keyword_analysis import analyze_segments
 from web_app import _download_audio_url
 
 ROOT = Path(__file__).resolve().parent
+_WORKER_LOCK_FILE = None
 PENDING_SQL = (
     "SELECT * FROM message_boards "
     "WHERE phone_call_recording_url IS NOT NULL "
     "AND audio_keywords_total_count IS NULL and audio_transcript_process_status IS NULL ORDER BY id LIMIT 20"
 )
+
+
+def _acquire_worker_lock():
+    """Allow only one Linux worker, including its transcription child, at a time."""
+    if os.name != "posix":
+        return None
+    import fcntl
+
+    lock_path = ROOT / ".cache" / "db_worker.lock"
+    lock_path.parent.mkdir(parents=True, exist_ok=True)
+    lock_file = lock_path.open("a+")
+    try:
+        fcntl.flock(lock_file.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        lock_file.close()
+        return None
+    return lock_file
 
 
 def _load_dotenv():
@@ -85,7 +103,8 @@ def process_row(row, keywords, speakers=2, diarizer="moss"):
         command = [sys.executable, str(ROOT / "transcribe.py"), str(input_path),
                    "--language", "bn", "--speakers", str(speakers),
                    "--diarizer", diarizer, "--output-dir", str(folder)]
-        completed = subprocess.run(command, cwd=ROOT, check=False)
+        inherited_fds = (_WORKER_LOCK_FILE.fileno(),) if _WORKER_LOCK_FILE else ()
+        completed = subprocess.run(command, cwd=ROOT, check=False, pass_fds=inherited_fds)
         if completed.returncode:
             raise RuntimeError(f"transcribe.py exited with status {completed.returncode}")
         transcript_path = _find_final(folder, safe_stem)
@@ -166,4 +185,12 @@ if __name__ == "__main__":
     args = parser.parse_args()
     if args.speakers < 0:
         parser.error("--speakers cannot be negative")
-    raise SystemExit(process_pending(max(1, min(args.limit, 20)), args.speakers, args.diarizer))
+    _WORKER_LOCK_FILE = _acquire_worker_lock()
+    if os.name == "posix" and _WORKER_LOCK_FILE is None:
+        print("Another db_worker is already running; exiting.", flush=True)
+        raise SystemExit(0)
+    try:
+        raise SystemExit(process_pending(max(1, min(args.limit, 20)), args.speakers, args.diarizer))
+    finally:
+        if _WORKER_LOCK_FILE:
+            _WORKER_LOCK_FILE.close()
