@@ -71,6 +71,44 @@ else
     git -C "${BUILD_ROOT}" submodule update --init --recursive
 fi
 
+# Older ggml revisions compute graph size by adding offsets to a null pointer.
+# Zig's C compiler traps on that undefined operation at runtime. Use ggml's
+# equivalent non-null base-pointer workaround so Zig-built MOSS can run.
+GGML_SOURCE="${BUILD_ROOT}/third_party/ggml/src/ggml.c"
+"${ROOT}/.venv/bin/python" - "${GGML_SOURCE}" <<'PY'
+import re
+import sys
+from pathlib import Path
+
+path = Path(sys.argv[1])
+source = path.read_text(encoding="utf-8")
+start_marker = "static size_t ggml_graph_nbytes("
+start = source.find(start_marker)
+if start < 0:
+    raise SystemExit(f"Cannot find ggml_graph_nbytes in {path}")
+end = source.find("\n}", start)
+if end < 0:
+    raise SystemExit(f"Cannot find end of ggml_graph_nbytes in {path}")
+end += 2
+function = source[start:end]
+
+if "return nbytes - 1024;" in function:
+    pass  # Upstream workaround is already present.
+else:
+    function, count = re.subn(
+        r"(\bvoid\s*\*\s*p\s*=\s*)(?:0|NULL)\s*;",
+        r"\1(char *) 1024;",
+        function,
+        count=1,
+    )
+    if count != 1 or "return nbytes;" not in function:
+        raise SystemExit(f"Unexpected ggml_graph_nbytes implementation in {path}")
+    function = function.replace("return nbytes;", "return nbytes - 1024;", 1)
+    source = source[:start] + function + source[end:]
+    path.write_text(source, encoding="utf-8")
+    print("Applied ggml_graph_nbytes null-pointer workaround for Zig builds")
+PY
+
 "${CMAKE_BIN}" -S "${BUILD_ROOT}" -B "${BUILD_ROOT}/build" \
     -DCMAKE_C_COMPILER="${CC_BIN}" \
     -DCMAKE_CXX_COMPILER="${CXX_BIN}" \
