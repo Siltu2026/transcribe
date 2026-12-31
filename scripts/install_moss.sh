@@ -112,6 +112,9 @@ PY
 "${CMAKE_BIN}" -S "${BUILD_ROOT}" -B "${BUILD_ROOT}/build" \
     -DCMAKE_C_COMPILER="${CC_BIN}" \
     -DCMAKE_CXX_COMPILER="${CXX_BIN}" \
+    -DCMAKE_BUILD_TYPE=Release \
+    -DCMAKE_C_FLAGS_RELEASE="-O3 -DNDEBUG" \
+    -DCMAKE_CXX_FLAGS_RELEASE="-O3 -DNDEBUG" \
     -DMT_BUILD_TESTS=OFF
 "${CMAKE_BIN}" --build "${BUILD_ROOT}/build" -j"$(nproc 2>/dev/null || echo 2)"
 
