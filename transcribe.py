@@ -2,6 +2,7 @@
 
 import argparse
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -19,7 +20,15 @@ SAMPLE_RATE = 16000
 def load_model(name):
     device = "cuda" if ctranslate2.get_cuda_device_count() else "cpu"
     compute_type = "float16" if device == "cuda" else "int8"
-    return WhisperModel(name, device=device, compute_type=compute_type, cpu_threads=4)
+    try:
+        cpu_threads = int(os.environ.get("WHISPER_CPU_THREADS", "4"))
+    except ValueError as error:
+        raise ValueError("WHISPER_CPU_THREADS must be a positive integer") from error
+    if cpu_threads < 1:
+        raise ValueError("WHISPER_CPU_THREADS must be a positive integer")
+    if device == "cpu":
+        print(f"Whisper CPU threads: {cpu_threads}", flush=True)
+    return WhisperModel(name, device=device, compute_type=compute_type, cpu_threads=cpu_threads)
 
 
 def find_speakers(audio, count, audio_path=None, diarizer="moss"):

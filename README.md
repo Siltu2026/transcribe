@@ -117,6 +117,8 @@ For voice labels in the automatically merged transcript, install `requirements-s
 .venv/bin/python transcribe.py test_audio.m4a --language bn --two-model --speakers 2
 ```
 
+On CPU, Faster Whisper uses 4 threads by default. Set `WHISPER_CPU_THREADS=6` in `.env` for `db_worker.py`, or prefix a command with `WHISPER_CPU_THREADS=6`, to try another thread count for Kayees. `MTD_THREADS` controls MOSS separately. Compare timings on the same recording; more threads do not always reduce elapsed time.
+
 The pipeline runs the models sequentially and releases each model before loading the next. Speaker detection runs after both ASR passes. It writes:
 
 - `test_audio_model_a.txt`: Hima transcript (or Kayees if Hima is unavailable)
