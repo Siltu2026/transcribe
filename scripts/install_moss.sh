@@ -30,8 +30,36 @@ else
     exit 1
 fi
 
-if ! command -v c++ >/dev/null 2>&1 && ! command -v g++ >/dev/null 2>&1; then
-    echo "Missing a C++ compiler (c++ or g++). A venv cannot provide one; ask the host or build MOSS elsewhere." >&2
+find_compiler() {
+    local configured="$1"
+    shift
+    local candidate
+
+    if [[ -n "${configured}" ]]; then
+        if command -v "${configured}" >/dev/null 2>&1; then
+            command -v "${configured}"
+            return 0
+        fi
+        echo "Configured compiler '${configured}' was not found in PATH." >&2
+        return 1
+    fi
+
+    for candidate in "$@"; do
+        if command -v "${candidate}" >/dev/null 2>&1; then
+            command -v "${candidate}"
+            return 0
+        fi
+    done
+    return 1
+}
+
+if ! CC_BIN="$(find_compiler "${CC:-}" cc gcc clang)"; then
+    echo "Missing a working C compiler (cc, gcc, or clang). Installing CMake in the venv does not install a compiler; ask the hosting provider to expose one in PATH, or build MOSS on a compatible machine and upload the runtime." >&2
+    exit 1
+fi
+
+if ! CXX_BIN="$(find_compiler "${CXX:-}" c++ g++ clang++)"; then
+    echo "Missing a working C++ compiler (c++, g++, or clang++). Installing CMake in the venv does not install a compiler; ask the hosting provider to expose one in PATH, or build MOSS on a compatible machine and upload the runtime." >&2
     exit 1
 fi
 
@@ -43,7 +71,10 @@ else
     git -C "${BUILD_ROOT}" submodule update --init --recursive
 fi
 
-"${CMAKE_BIN}" -S "${BUILD_ROOT}" -B "${BUILD_ROOT}/build" -DMT_BUILD_TESTS=OFF
+"${CMAKE_BIN}" -S "${BUILD_ROOT}" -B "${BUILD_ROOT}/build" \
+    -DCMAKE_C_COMPILER="${CC_BIN}" \
+    -DCMAKE_CXX_COMPILER="${CXX_BIN}" \
+    -DMT_BUILD_TESTS=OFF
 "${CMAKE_BIN}" --build "${BUILD_ROOT}/build" -j"$(nproc 2>/dev/null || echo 2)"
 
 mkdir -p "${MODEL_DIR}"

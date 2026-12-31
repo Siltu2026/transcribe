@@ -67,6 +67,8 @@ bash scripts/install_moss.sh
 
 The installer builds the runtime in `/tmp/moss-transcribe.cpp`, copies the executable to `models/moss/`, and downloads the public Q5_K model there. These native/model files are intentionally not tracked by Git; run the installer once on each server.
 
+The installer can use CMake from `.venv/bin/cmake`, but CMake is only the build tool. The server must also provide working C and C++ compilers (`cc`/`c++`, GCC, or Clang) in `PATH`. If you do not have sudo access and those compilers are unavailable, ask the host to enable them or build the runtime on a compatible Linux machine and copy `models/moss/moss-transcribe` to the server; installing CMake in the venv alone is not enough.
+
 ```bash
 .venv/bin/python -m pip install -r requirements-speakers.txt
 .venv/bin/python transcribe.py test_audio.m4a --language bn --speakers 2
