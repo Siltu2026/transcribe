@@ -26,7 +26,8 @@ def diarize(audio, audio_path, count=None):
             cwd=ROOT, capture_output=True, text=True, check=False,
         )
     if completed.returncode:
-        raise RuntimeError(f"MOSS failed ({completed.returncode}): {completed.stderr[-1000:]}")
+        details = completed.stderr.strip() or "MOSS did not write an error message to stderr"
+        raise RuntimeError(f"MOSS failed ({completed.returncode}): {details}")
     try:
         segments = json.loads(completed.stdout)
     except json.JSONDecodeError as error:
